@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { desc, eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { getCurrentUser } from "@/lib/dal/auth";
+import { rateLimit } from "@/lib/ratelimit";
+
+// Export des données personnelles du compte connecté (droit d'accès et de portabilité).
+// Seuls des identifiants publics sortent : aucun identifiant interne.
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return new NextResponse(null, { status: 401 });
+  if (!(await rateLimit(`export:${user.id}`, 5, 3600))) return new NextResponse(null, { status: 429 });
+
+  const attempts = await db
+    .select({
+      id: schema.attempts.publicId, kind: schema.attempts.kind, locale: schema.attempts.locale, units: schema.attempts.units,
+      startedAt: schema.attempts.startedAt, finishedAt: schema.attempts.finishedAt, questions: schema.attempts.size, correct: schema.attempts.correctCount,
+    })
+    .from(schema.attempts)
+    .where(eq(schema.attempts.userId, user.id))
+    .orderBy(desc(schema.attempts.startedAt));
+  const orders = await db
+    .select({
+      id: schema.orders.publicId, tier: schema.orders.tier, kind: schema.orders.kind, status: schema.orders.status,
+      amountCents: schema.orders.amountCents, currency: schema.orders.currency, createdAt: schema.orders.createdAt, paidAt: schema.orders.paidAt,
+    })
+    .from(schema.orders)
+    .where(eq(schema.orders.userId, user.id));
+  const access = await db
+    .select({ tier: schema.entitlements.tier, startsAt: schema.entitlements.startsAt, endsAt: schema.entitlements.endsAt })
+    .from(schema.entitlements)
+    .where(eq(schema.entitlements.userId, user.id));
+  const reports = await db
+    .select({ kind: schema.reports.kind, locale: schema.reports.locale, comment: schema.reports.comment, proposedText: schema.reports.proposedText, createdAt: schema.reports.createdAt })
+    .from(schema.reports)
+    .where(eq(schema.reports.userId, user.id));
+
+  const body = JSON.stringify({ exportedAt: new Date().toISOString(), account: { email: user.email, language: user.locale, units: user.units }, access, orders, sessions: attempts, reports }, null, 2);
+  return new NextResponse(body, {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="okay-turtle-data.json"',
+      "Cache-Control": "no-store",
+    },
+  });
+}

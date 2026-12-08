@@ -37,6 +37,12 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
         <button className="btn btn-light" type="submit">{t.nav.logout}</button>
       </form>
       <div className="card card-flat stack">
+        <h2 className="text-2xl">{t.account.exportTitle}</h2>
+        <p>{t.account.exportHint}</p>
+        {/* Lien simple : le fichier est servi au compte connecté, par son cookie de session. */}
+        <p><a className="btn btn-light btn-sm" href="/api/account/export" download>{t.account.exportCta}</a></p>
+      </div>
+      <div className="card card-flat stack">
         <h2 className="text-2xl">{t.account.deleteTitle}</h2>
         <DeleteForm lang={lang} labels={{ hint: t.account.deleteHint, confirm: t.account.deleteConfirm, cta: t.account.deleteCta, error: t.errors.generic }} />
       </div>

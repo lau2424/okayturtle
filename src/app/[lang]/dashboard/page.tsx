@@ -9,6 +9,7 @@ import { percent } from "@/lib/scoring";
 import { startPracticeAction } from "../../actions";
 import { Turtle } from "@/components/Turtle";
 import { IconArrow, IconClock, IconRepeat, IconTank } from "@/components/icons";
+import { LocalTime } from "@/components/LocalTime";
 
 export default async function Dashboard({ params }: LangParams) {
   const { lang, t } = await pageContext(params);
@@ -126,7 +127,7 @@ export default async function Dashboard({ params }: LangParams) {
           <ul className="stack">
             {history.map((h) => (
               <li key={h.attemptId} className="flex flex-wrap items-center justify-between gap-2">
-                <span>{formatDate(h.startedAt, lang, true)} · {t.history[h.kind]}</span>
+                <span><LocalTime iso={h.startedAt} lang={lang} time /> · {t.history[h.kind]}</span>
                 {h.finished ? (
                   <Link className="link" href={`/${lang}/attempt/${h.attemptId}/result`}>{h.correct}/{h.total} · {h.percent}%</Link>
                 ) : (

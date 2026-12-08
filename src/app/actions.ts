@@ -14,7 +14,8 @@ import { setUserLevel } from "@/lib/dal/catalog";
 import { finishAttempt, startExam, startPractice, submitAnswer, type AnswerResult } from "@/lib/dal/attempts";
 import { createReport } from "@/lib/dal/reports";
 import { createCheckout } from "@/lib/dal/billing";
-import { isProd } from "@/lib/config";
+import { SESSION_COOKIE, SESSION_SIZES, canonicalEmail, isProd } from "@/lib/config";
+import { hashToken } from "@/lib/ids";
 
 const LEVEL_COOKIE = "ot_level";
 const localeSchema = z.enum(locales);
@@ -79,7 +80,7 @@ export async function startPracticeAction(formData: FormData): Promise<void> {
   if (!user) redirect(`/${locale}/login`);
   const input = z
     .object({
-      size: z.coerce.number().int().refine((n) => [10, 20, 30].includes(n)),
+      size: z.coerce.number().int().refine((n) => (SESSION_SIZES as readonly number[]).includes(n)),
       domain: z.string().regex(/^[a-z]{0,20}$/),
       mistakes: z.boolean(),
     })
@@ -168,7 +169,10 @@ export async function checkoutAction(_prev: FormState, formData: FormData): Prom
   if (!tier.success) return { error: "generic" };
   if (formData.get("waiver") !== "on") return { error: "waiver" };
   const result = await createCheckout(user, tier.data, locale);
-  if (!result.ok) return { error: result.reason === "off" || result.reason === "no-price" ? "off" : "generic" };
+  if (!result.ok) {
+    if (result.reason === "covered") return { error: "covered" };
+    return { error: result.reason === "off" || result.reason === "no-price" ? "off" : "generic" };
+  }
   redirect(result.url);
 }
 
@@ -180,7 +184,10 @@ export async function updateAccountAction(_prev: FormState, formData: FormData):
     .object({ locale: localeSchema, units: z.enum(["metric", "imperial"]) })
     .safeParse({ locale: formData.get("locale"), units: formData.get("units") });
   if (!input.success) return { error: "generic" };
-  await db.update(schema.users).set({ locale: input.data.locale, units: input.data.units }).where(eq(schema.users.id, user.id));
+  await db
+    .update(schema.users)
+    .set({ locale: input.data.locale, units: input.data.units, unitsSet: true })
+    .where(eq(schema.users.id, user.id));
   redirect(`/${input.data.locale}/account?saved=1`);
 }
 
@@ -191,16 +198,22 @@ export async function deleteAccountAction(_prev: FormState, formData: FormData):
   if (formData.get("confirm") !== "DELETE") return { error: "confirm" };
   if (user.role === "admin") return { error: "generic" };
   // Les commandes sont conservées sans lien nominatif : obligation comptable (durée à fixer, question ouverte n° 36).
+  // Les réponses sont conservées sous forme anonyme : elles restent attachées à une ligne sans adresse,
+  // sans langue ni niveau, et servent uniquement aux statistiques par question.
   await db.transaction(async (tx) => {
     await tx.delete(schema.entitlements).where(eq(schema.entitlements.userId, user.id));
     const anonymous = `deleted-${user.publicId}@invalid`;
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
     await tx.delete(schema.magicTokens).where(eq(schema.magicTokens.userId, user.id));
-    await tx.delete(schema.attempts).where(eq(schema.attempts.userId, user.id));
     await tx.delete(schema.reports).where(eq(schema.reports.userId, user.id));
-    await tx.update(schema.users).set({ email: anonymous, blocked: true, levelId: null }).where(eq(schema.users.id, user.id));
+    await tx
+      .update(schema.users)
+      // L'adresse canonique est conservée sous forme hachée : elle empêche de rejouer l'essai gratuit
+      // en supprimant puis en recréant le compte, sans permettre de retrouver l'adresse.
+      .set({ email: anonymous, emailCanonical: `deleted:${hashToken(canonicalEmail(user.email))}`, blocked: true, levelId: null, locale: "en" })
+      .where(eq(schema.users.id, user.id));
   });
   const jar = await cookies();
-  jar.delete("ot_session");
+  jar.delete(SESSION_COOKIE);
   redirect(`/${locale}`);
 }

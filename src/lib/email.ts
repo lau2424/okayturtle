@@ -54,3 +54,17 @@ export async function sendMagicLinkEmail(to: string, url: string, locale: Locale
   // Ne jamais faire remonter le détail au client.
   if (error) throw new Error("Envoi d'e-mail impossible");
 }
+
+/** Alerte envoyée aux administrateurs à chaque connexion à l'admin. Aucun lien ni jeton dans ce message. */
+export async function sendAdminLoginAlert(to: string[], ip: string): Promise<void> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key || to.length === 0) return;
+  const when = new Date().toISOString();
+  const { error } = await new Resend(key).emails.send({
+    from: process.env.EMAIL_FROM || "Okay Turtle <login@example.test>",
+    to,
+    subject: "Okay Turtle : connexion à l'administration",
+    text: `Une connexion à l'administration vient d'avoir lieu.\n\nDate (UTC) : ${when}\nAdresse IP : ${ip}\n\nSi ce n'est pas toi, bloque l'accès au serveur et change le mot de passe de ta boîte e-mail.`,
+  });
+  if (error) throw new Error("Envoi d'e-mail impossible");
+}

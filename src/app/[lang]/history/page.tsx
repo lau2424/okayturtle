@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { pageContext, formatDate, type LangParams } from "@/lib/page";
+import { pageContext, type LangParams } from "@/lib/page";
 import { requireUser } from "@/lib/dal/auth";
 import { listHistory } from "@/lib/dal/attempts";
 import { Turtle } from "@/components/Turtle";
+import { LocalTime } from "@/components/LocalTime";
 
 export default async function HistoryPage({ params }: LangParams) {
   const { lang, t } = await pageContext(params);
@@ -47,7 +48,7 @@ export default async function HistoryPage({ params }: LangParams) {
               <tbody>
                 {items.map((h) => (
                   <tr key={h.attemptId}>
-                    <td>{formatDate(h.startedAt, lang, true)}</td>
+                    <td><LocalTime iso={h.startedAt} lang={lang} time /></td>
                     <td>{t.history[h.kind]}</td>
                     <td>{h.finished ? `${h.correct}/${h.total} · ${h.percent}%` : t.history.inProgress}</td>
                     <td className="text-end">

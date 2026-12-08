@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import { db, schema } from "../db";
 import { hashToken, newPublicId, newSecretToken } from "../ids";
 import {
@@ -12,10 +12,12 @@ import {
   SESSION_DAYS,
   adminEmails,
   appUrl,
+  canonicalEmail,
   isProd,
 } from "../config";
+import { runMaintenance } from "../maintenance";
 import { rateLimit } from "../ratelimit";
-import { sendMagicLinkEmail } from "../email";
+import { sendAdminLoginAlert, sendMagicLinkEmail } from "../email";
 import { audit } from "../audit";
 import type { Locale } from "../i18n/config";
 
@@ -45,29 +47,28 @@ export function normalizeEmail(raw: string): string {
 export async function requestMagicLink(rawEmail: string, locale: Locale): Promise<"ok" | "limited"> {
   const email = normalizeEmail(rawEmail);
   const ip = await clientIp();
-  const okIp = await rateLimit(`login:ip:${ip}`, 10, 600);
+  // Limite large par adresse IP : un groupe de stagiaires partage souvent le wifi d'un centre.
+  const okIp = await rateLimit(`login:ip:${ip}`, 60, 600);
   const okEmail = await rateLimit(`login:email:${hashToken(email)}`, 3, 600);
   if (!okIp) return "limited";
   // Limite par adresse : on répond « ok » sans envoyer, pour ne rien révéler.
   if (!okEmail) return "ok";
+  void runMaintenance().catch(() => {});
 
   let [user] = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
   if (!user) {
+    // Compte provisoire : purgé s'il n'est jamais confirmé par un lien (voir maintenance).
     [user] = await db
       .insert(schema.users)
-      .values({ publicId: newPublicId(), email, locale })
+      .values({ publicId: newPublicId(), email, emailCanonical: canonicalEmail(email), locale })
       .onConflictDoNothing()
       .returning();
     if (!user) [user] = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
   }
   if (!user || user.blocked) return "ok";
 
-  // Un seul lien valide à la fois : les anciens sont invalidés.
-  await db
-    .update(schema.magicTokens)
-    .set({ usedAt: new Date() })
-    .where(and(eq(schema.magicTokens.userId, user.id), isNull(schema.magicTokens.usedAt)));
-
+  // Les liens déjà envoyés restent valables jusqu'à leur expiration : une nouvelle demande,
+  // même faite par un tiers, ne peut pas annuler celui que le candidat vient de recevoir.
   const token = newSecretToken();
   const tokenHash = hashToken(token);
   await db.insert(schema.magicTokens).values({
@@ -80,7 +81,9 @@ export async function requestMagicLink(rawEmail: string, locale: Locale): Promis
   try {
     await sendMagicLinkEmail(email, url, locale, `magic-link/${tokenHash.slice(0, 32)}`);
   } catch {
-    // Même réponse en cas d'échec d'envoi.
+    // Même réponse au candidat, mais l'échec est tracé pour l'administrateur (sans adresse ni lien).
+    await audit(null, "email.failed", "lien de connexion");
+    console.error("[email] envoi du lien de connexion impossible");
   }
   return "ok";
 }
@@ -109,8 +112,13 @@ export async function consumeMagicLink(token: string): Promise<boolean> {
   const role = adminEmails().includes(user.email) ? "admin" : "candidate";
   if (role !== user.role) await db.update(schema.users).set({ role }).where(eq(schema.users.id, user.id));
 
-  // Une session active à la fois.
+  // Une session active à la fois, et plus aucun autre lien en attente.
   await db.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
+  await db
+    .update(schema.magicTokens)
+    .set({ usedAt: new Date() })
+    .where(and(eq(schema.magicTokens.userId, user.id), isNull(schema.magicTokens.usedAt)));
+  if (!user.verifiedAt) await db.update(schema.users).set({ verifiedAt: new Date() }).where(eq(schema.users.id, user.id));
 
   const sessionToken = newSecretToken();
   const maxAgeSeconds = role === "admin" ? ADMIN_SESSION_HOURS * 3600 : SESSION_DAYS * 86400;
@@ -129,7 +137,11 @@ export async function consumeMagicLink(token: string): Promise<boolean> {
     maxAge: maxAgeSeconds,
   });
 
-  if (role === "admin") await audit(user.id, "admin.login", `ip:${ip}`);
+  if (role === "admin") {
+    await audit(user.id, "admin.login", `ip:${ip}`);
+    // L'admin n'a que le lien magique pour protection : chaque connexion est signalée par e-mail.
+    await sendAdminLoginAlert(adminEmails(), ip).catch(() => audit(null, "email.failed", "alerte de connexion admin"));
+  }
   return true;
 }
 
@@ -185,9 +197,4 @@ export async function logout(): Promise<void> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await db.delete(schema.sessions).where(eq(schema.sessions.tokenHash, hashToken(token)));
   jar.delete(SESSION_COOKIE);
-}
-
-export async function purgeExpiredAuth(): Promise<void> {
-  await db.execute(sql`delete from sessions where expires_at < now()`);
-  await db.execute(sql`delete from magic_tokens where expires_at < now() - interval '1 day'`);
 }
