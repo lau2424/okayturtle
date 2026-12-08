@@ -56,18 +56,19 @@
   "pricing": {
     "title": "One payment. One month. No subscription.", "subtitle": "Start free. Pay only when you want the full question bank and the mock exams.",
     "dm": "Divemaster", "dmDesc": "All Divemaster-tier levels, every agency.", "instructor": "Instructor", "instructorDesc": "All Instructor-tier levels, Divemaster included.",
-    "month": "for 1 month", "buy": "Get access", "extend": "Extend by 1 month", "extendPriceSoon": "Extension price to be announced.",
-    "f1": "Full question bank for your tier", "f2": "Timed mock exams", "f3": "Mistake review and statistics", "f4": "11 languages, metric and imperial",
-    "waiver": "I ask for immediate access and I understand that I lose my right of withdrawal once access starts. No refunds.", "waiverRequired": "Please tick the box to continue.",
+    "month": "for 1 month", "buy": "Get access", "extend": "Extend by 1 month", "extendFullPrice": "Extensions are at the same price for now.", "covered": "Your Instructor access already includes the Divemaster tier.",
+    "f1": "Full question bank for your tier", "f2": "Timed mock exams", "f3": "Mistake review and statistics", "f4": "English and French, metric and imperial",
+    "waiver": "I ask for immediate access and I understand that I lose my right of withdrawal once access starts. No refunds.", "waiverTerms": "I accept the terms.", "waiverRequired": "Please tick the box to continue.",
     "current": "Your access runs until", "needLogin": "Log in to buy", "notConfigured": "Payments are not configured yet.", "fake": "Test mode: payment is simulated."
   },
   "checkout": { "returnTitle": "Thank you", "pending": "Payment received. Your access is being activated, this usually takes a few seconds.", "active": "Your access is active.", "goDash": "Go to my dashboard", "refresh": "Check again" },
   "account": {
     "title": "Account", "email": "Email", "language": "Language", "units": "Units", "metric": "Metric (m, bar, L)", "imperial": "Imperial (ft, psi, cu ft)", "save": "Save", "saved": "Saved.",
     "level": "Agency and level", "access": "Access", "none": "Free account", "until": "Full access until",
-    "deleteTitle": "Delete my account", "deleteHint": "This erases your account, your history and your scores. It cannot be undone.", "deleteCta": "Delete my account", "deleteConfirm": "Type DELETE to confirm"
+    "exportTitle": "My data", "exportHint": "Download a copy of your data: account, purchases, sessions and reports.", "exportCta": "Download my data",
+    "deleteTitle": "Delete my account", "deleteHint": "This erases your address, your access and your personal history. Your answers are kept in anonymous form for question statistics. It cannot be undone.", "deleteCta": "Delete my account", "deleteConfirm": "Type DELETE to confirm"
   },
   "domains": { "physics": "Physics", "physiology": "Physiology", "decompression": "Decompression and planning", "equipment": "Equipment", "environment": "Environment", "skills": "Dive skills and organisation", "standards": "Agency standards" },
-  "footer": { "independent": "Okay Turtle is an independent training tool. It is not affiliated with, endorsed or approved by any of the agencies named. It does not replace your course, your instructor or official materials.", "terms": "Terms", "privacy": "Privacy" },
+  "footer": { "independent": "Okay Turtle is an independent training tool. It is not affiliated with, endorsed or approved by any of the agencies named. It does not replace your course, your instructor or official materials.", "terms": "Terms", "privacy": "Privacy", "imprint": "Legal notice" },
   "errors": { "generic": "Something went wrong. Please try again.", "notFound": "This page drifted away.", "sessionEnded": "You were logged out because your account was used on another device.", "home": "Back to the surface" }
 }

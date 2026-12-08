@@ -56,18 +56,19 @@
   "pricing": {
     "title": "Un paiement. Un mois. Pas d'abonnement.", "subtitle": "Commence gratuitement. Ne paie que quand tu veux toute la banque de questions et les examens blancs.",
     "dm": "Divemaster", "dmDesc": "Tous les niveaux du palier Divemaster, toutes fédérations.", "instructor": "Moniteur", "instructorDesc": "Tous les niveaux du palier moniteur, Divemaster inclus.",
-    "month": "pour 1 mois", "buy": "Obtenir l'accès", "extend": "Prolonger d'un mois", "extendPriceSoon": "Prix de la prolongation à venir.",
-    "f1": "Toute la banque de questions de ton palier", "f2": "Examens blancs chronométrés", "f3": "Revue des erreurs et statistiques", "f4": "11 langues, métrique et impérial",
-    "waiver": "Je demande l'accès immédiat et je comprends que je perds mon droit de rétractation dès le début de l'accès. Pas de remboursement.", "waiverRequired": "Coche la case pour continuer.",
+    "month": "pour 1 mois", "buy": "Obtenir l'accès", "extend": "Prolonger d'un mois", "extendFullPrice": "La prolongation est au même tarif pour l'instant.", "covered": "Ton accès moniteur inclut déjà le palier Divemaster.",
+    "f1": "Toute la banque de questions de ton palier", "f2": "Examens blancs chronométrés", "f3": "Revue des erreurs et statistiques", "f4": "Français et anglais, métrique et impérial",
+    "waiver": "Je demande l'accès immédiat et je comprends que je perds mon droit de rétractation dès le début de l'accès. Pas de remboursement.", "waiverTerms": "J'accepte les conditions générales.", "waiverRequired": "Coche la case pour continuer.",
     "current": "Ton accès court jusqu'au", "needLogin": "Connecte-toi pour acheter", "notConfigured": "Le paiement n'est pas encore configuré.", "fake": "Mode test : le paiement est simulé."
   },
   "checkout": { "returnTitle": "Merci", "pending": "Paiement reçu. Ton accès est en cours d'activation, cela prend en général quelques secondes.", "active": "Ton accès est actif.", "goDash": "Aller à mon tableau de bord", "refresh": "Vérifier à nouveau" },
   "account": {
     "title": "Compte", "email": "E-mail", "language": "Langue", "units": "Unités", "metric": "Métrique (m, bar, L)", "imperial": "Impérial (ft, psi, cu ft)", "save": "Enregistrer", "saved": "Enregistré.",
     "level": "Fédération et niveau", "access": "Accès", "none": "Compte gratuit", "until": "Accès complet jusqu'au",
-    "deleteTitle": "Supprimer mon compte", "deleteHint": "Cela efface ton compte, ton historique et tes scores. C'est définitif.", "deleteCta": "Supprimer mon compte", "deleteConfirm": "Tape DELETE pour confirmer"
+    "exportTitle": "Mes données", "exportHint": "Télécharge une copie de tes données : compte, achats, séances et signalements.", "exportCta": "Télécharger mes données",
+    "deleteTitle": "Supprimer mon compte", "deleteHint": "Cela efface ton adresse, ton accès et ton historique personnel. Tes réponses sont gardées sous forme anonyme pour les statistiques des questions. C'est définitif.", "deleteCta": "Supprimer mon compte", "deleteConfirm": "Tape DELETE pour confirmer"
   },
   "domains": { "physics": "Physique", "physiology": "Physiologie", "decompression": "Décompression et planification", "equipment": "Matériel", "environment": "Environnement", "skills": "Techniques et organisation", "standards": "Standards de la fédération" },
-  "footer": { "independent": "Okay Turtle est un outil d'entraînement indépendant. Il n'est ni affilié aux fédérations citées, ni approuvé par elles. Il ne remplace ni ta formation, ni ton formateur, ni les documents officiels.", "terms": "Conditions", "privacy": "Confidentialité" },
+  "footer": { "independent": "Okay Turtle est un outil d'entraînement indépendant. Il n'est ni affilié aux fédérations citées, ni approuvé par elles. Il ne remplace ni ta formation, ni ton formateur, ni les documents officiels.", "terms": "Conditions", "privacy": "Confidentialité", "imprint": "Mentions légales" },
   "errors": { "generic": "Quelque chose s'est mal passé. Réessaie.", "notFound": "Cette page est partie à la dérive.", "sessionEnded": "Tu as été déconnecté parce que ton compte a été utilisé sur un autre appareil.", "home": "Retour à la surface" }
 }

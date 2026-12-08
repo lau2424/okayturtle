@@ -60,6 +60,11 @@ export default async function LangLayout({ children, params }: { children: React
           <div className="shell py-8 text-sm stack">
             <p className="font-display text-lg">{t.brand.name} · {t.brand.tagline}</p>
             <p className="opacity-85 max-w-3xl">{t.footer.independent}</p>
+            <p className="flex flex-wrap gap-x-5 gap-y-1">
+              <Link className="underline underline-offset-4" href={`/${lang}/legal/terms`}>{t.footer.terms}</Link>
+              <Link className="underline underline-offset-4" href={`/${lang}/legal/privacy`}>{t.footer.privacy}</Link>
+              <Link className="underline underline-offset-4" href={`/${lang}/legal/imprint`}>{t.footer.imprint}</Link>
+            </p>
           </div>
         </footer>
         <ServiceWorker />

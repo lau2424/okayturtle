@@ -57,8 +57,9 @@
   .btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 5px 0 var(--color-navy); }
   .btn:active { transform: translate(3px, 4px); box-shadow: 0 0 0 var(--color-navy); }
   .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: 3px 4px 0 var(--color-navy); }
-  .btn-primary { background: var(--color-terra); color: #fff; }
-  .btn-primary:hover { background: var(--color-terra-deep); }
+  /* Fond en terracotta foncé : le blanc y atteint 5,3:1 de contraste (3,9:1 sur le terracotta clair). */
+  .btn-primary { background: var(--color-terra-deep); color: #fff; }
+  .btn-primary:hover { background: #a03f2d; }
   .btn-light { background: var(--color-paper); color: var(--color-navy); }
   .btn-sky { background: var(--color-sky); color: var(--color-navy); }
   .btn-sm { font-size: 0.98rem; padding: 0.5rem 1rem; min-height: 2.4rem; box-shadow: 2px 3px 0 var(--color-navy); }
