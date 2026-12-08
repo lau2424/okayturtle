@@ -5,12 +5,16 @@ import { getLevelSummary } from "@/lib/dal/catalog";
 import { getAccess } from "@/lib/dal/access";
 import { logoutAction } from "../../actions";
 import { DeleteForm, PreferencesForm } from "@/components/AccountForms";
+import { ProfileForm } from "@/components/ProfileForm";
+import { getProfile, profileLabels } from "@/lib/dal/profile";
+import { countryOptions } from "@/lib/profile";
 
 export default async function AccountPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ saved?: string }> }) {
   const { lang, t } = await pageContext(params);
   const user = await requireUser(lang);
   const [level, access] = await Promise.all([getLevelSummary(user.levelId), getAccess(user.id)]);
   const { saved } = await searchParams;
+  const profile = await getProfile(user);
 
   return (
     <section className="shell narrow stack-lg pt-2">
@@ -31,6 +35,10 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
       </div>
       <div className="card card-sky">
         <PreferencesForm lang={lang} units={user.units} labels={{ language: t.account.language, units: t.account.units, metric: t.account.metric, imperial: t.account.imperial, save: t.account.save, error: t.errors.generic }} />
+      </div>
+      <div className="card stack">
+        <h2 className="text-2xl">{t.profile.title}</h2>
+        <ProfileForm lang={lang} mode="account" values={profile} countries={countryOptions(lang)} l={profileLabels(t, "account")} />
       </div>
       <form action={logoutAction}>
         <input type="hidden" name="lang" value={lang} />

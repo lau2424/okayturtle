@@ -141,6 +141,19 @@ export const users = pgTable("users", {
   // true quand l'utilisateur a choisi lui-même ses unités : la fédération ne les change plus.
   unitsSet: boolean("units_set").notNull().default(false),
   levelId: integer("level_id").references(() => levels.id),
+  // Profil facultatif, saisi sur l'écran de bienvenue ou la page Compte.
+  firstName: text("first_name"),
+  ageRange: text("age_range"),
+  country: text("country"), // code ISO 3166-1
+  examMonth: text("exam_month"), // AAAA-MM
+  trainingCenter: text("training_center"),
+  referral: text("referral"),
+  diveCount: text("dive_count"),
+  goal: text("goal"),
+  // Date de l'accord pour les e-mails commerciaux. null = pas d'accord : ne jamais écrire à cette adresse.
+  marketingOptInAt: ts("marketing_opt_in_at"),
+  // Renseigné quand l'écran de bienvenue a été rempli ou passé : il n'est proposé qu'une fois.
+  profileAskedAt: ts("profile_asked_at"),
   role: text("role").notNull().default("candidate"), // candidate | admin
   blocked: boolean("blocked").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),

@@ -13,13 +13,20 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <input className="field" name="q" defaultValue={search} placeholder="Rechercher une adresse" aria-label="Rechercher" />
         <button className="btn btn-light" type="submit">Chercher</button>
       </form>
+      <p className="flex flex-wrap gap-2">
+        <a className="btn btn-sky btn-sm" href="/admin/users/export" download>Exporter la base (CSV)</a>
+        <a className="btn btn-sky btn-sm" href="/admin/users/export?optin=1" download>Exporter ceux qui acceptent les e-mails</a>
+      </p>
+      <p className="notice text-sm">Seules les personnes de la colonne « E-mails » marquées « oui » ont accepté de recevoir des messages commerciaux. N&apos;écris jamais aux autres.</p>
       <div className="card card-flat overflow-x-auto">
         <table className="table">
-          <thead><tr><th>E-mail</th><th>Inscrit le</th><th>Langue</th><th>Réponses</th><th>Accès</th><th>Actions</th></tr></thead>
+          <thead><tr><th>E-mail</th><th>Profil</th><th>E-mails</th><th>Inscrit le</th><th>Langue</th><th>Réponses</th><th>Accès</th><th>Actions</th></tr></thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.publicId}>
                 <td dir="ltr">{u.email} {u.role === "admin" && <span className="tag tag-orange">admin</span>} {u.blocked && <span className="tag tag-peach">bloqué</span>}</td>
+                <td className="text-sm">{[u.firstName, u.ageRange, u.country, u.examMonth && `examen ${u.examMonth}`, u.diveCount && `${u.diveCount} plongées`, u.trainingCenter, u.referral, u.goal].filter(Boolean).join(" · ") || "—"}</td>
+                <td>{u.marketing ? "oui" : "non"}</td>
                 <td><LocalTime iso={u.createdAt.toISOString()} lang="fr" /></td>
                 <td>{u.locale}</td>
                 <td>{u.answered}</td>

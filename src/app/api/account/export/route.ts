@@ -35,7 +35,13 @@ export async function GET() {
     .from(schema.reports)
     .where(eq(schema.reports.userId, user.id));
 
-  const body = JSON.stringify({ exportedAt: new Date().toISOString(), account: { email: user.email, language: user.locale, units: user.units }, access, orders, sessions: attempts, reports }, null, 2);
+  const [me] = await db.select().from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
+  const profile = {
+    firstName: me?.firstName ?? null, ageRange: me?.ageRange ?? null, country: me?.country ?? null, examMonth: me?.examMonth ?? null,
+    trainingCenter: me?.trainingCenter ?? null, howYouFoundUs: me?.referral ?? null, diveCount: me?.diveCount ?? null, goal: me?.goal ?? null,
+    marketingEmailsAcceptedAt: me?.marketingOptInAt ?? null,
+  };
+  const body = JSON.stringify({ exportedAt: new Date().toISOString(), account: { email: user.email, language: user.locale, units: user.units }, profile, access, orders, sessions: attempts, reports }, null, 2);
   return new NextResponse(body, {
     headers: {
       "Content-Type": "application/json; charset=utf-8",

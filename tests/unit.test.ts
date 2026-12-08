@@ -31,11 +31,15 @@ describe("langues", () => {
     expect(dirOf("ja")).toBe("ltr");
   });
   it("le dictionnaire français couvre toutes les clés anglaises", () => {
-    for (const [section, keys] of Object.entries(en)) {
-      for (const key of Object.keys(keys)) {
-        expect((fr as Record<string, Record<string, string>>)[section]?.[key], `${section}.${key}`).toBeTruthy();
-      }
-    }
+    // Parcourt aussi les sous-sections (listes de choix du profil).
+    const missing: string[] = [];
+    const walk = (a: unknown, b: unknown, path: string) => {
+      if (a && typeof a === "object") {
+        for (const [k, v] of Object.entries(a)) walk(v, (b as Record<string, unknown> | undefined)?.[k], `${path}.${k}`);
+      } else if (!b || typeof b !== "string") missing.push(path);
+    };
+    walk(en, fr, "");
+    expect(missing).toEqual([]);
   });
 });
 

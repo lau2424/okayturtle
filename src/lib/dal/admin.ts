@@ -279,8 +279,11 @@ export async function listUsers(search: string) {
   const like = `%${search.toLowerCase().replace(/[%_]/g, "")}%`;
   const rows = await db.execute<{
     public_id: string; email: string; role: string; blocked: boolean; created_at: Date; locale: string; tier: string | null; ends_at: Date | null; answered: number;
+    first_name: string | null; age_range: string | null; country: string | null; exam_month: string | null; training_center: string | null;
+    referral: string | null; dive_count: string | null; goal: string | null; marketing_opt_in_at: Date | null;
   }>(sql`
     select u.public_id, u.email, u.role, u.blocked, u.created_at, u.locale,
+           u.first_name, u.age_range, u.country, u.exam_month, u.training_center, u.referral, u.dive_count, u.goal, u.marketing_opt_in_at,
            e.tier, e.ends_at,
            (select count(*)::int from attempt_questions aq join attempts a on a.id = aq.attempt_id
              where a.user_id = u.id and aq.answered_at is not null) as answered
@@ -295,6 +298,8 @@ export async function listUsers(search: string) {
   return rows.map((r) => ({
     publicId: r.public_id, email: r.email, role: r.role, blocked: r.blocked, createdAt: new Date(r.created_at), locale: r.locale,
     tier: r.tier, endsAt: r.ends_at ? new Date(r.ends_at) : null, answered: Number(r.answered),
+    firstName: r.first_name, ageRange: r.age_range, country: r.country, examMonth: r.exam_month, trainingCenter: r.training_center,
+    referral: r.referral, diveCount: r.dive_count, goal: r.goal, marketing: r.marketing_opt_in_at !== null,
   }));
 }
 

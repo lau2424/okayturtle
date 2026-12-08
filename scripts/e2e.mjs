@@ -41,6 +41,15 @@ await page.waitForTimeout(700);
 const link = [...readFileSync(LOG, "utf8").matchAll(/http:\/\/localhost:3000\/fr\/login\/verify\?token=[A-Za-z0-9_-]+/g)].at(-1)[0];
 await page.goto(link);
 await page.getByRole("button", { name: "Me connecter" }).click();
+await page.waitForURL("**/fr/welcome");
+ok("première connexion : écran de bienvenue", (await page.textContent("main")).includes("Faisons connaissance"));
+ok("accord e-mails non coché par défaut", !(await page.getByRole("checkbox").isChecked()));
+await shot(page, "03b-bienvenue");
+await page.getByLabel("Prénom").fill("Camille");
+await page.getByLabel("Tranche d'âge").selectOption("25-34");
+await page.getByLabel("Pays").selectOption("FR");
+await page.getByLabel("Nombre de plongées").selectOption("60-100");
+await page.getByRole("button", { name: "Enregistrer et commencer" }).click();
 await page.waitForURL("**/fr/dashboard");
 ok("connexion puis niveau choisi appliqué", (await page.textContent("main")).includes("FFESSM"));
 await shot(page, "04-tableau-de-bord-vide");
@@ -101,6 +110,8 @@ await page.waitForURL("**/fr/legal/terms");
 ok("conditions générales affichées, marquées comme projet", (await page.textContent("main")).includes("Projet de texte"));
 const exported = await page.request.get(BASE + "/api/account/export");
 const data = await exported.json();
+ok("export : profil saisi, sans accord e-mails", data.profile.firstName === "Camille" && data.profile.country === "FR" && data.profile.marketingEmailsAcceptedAt === null);
+ok("export admin de la base refusé à un candidat", (await page.request.get(BASE + "/admin/users/export")).status() === 404);
 ok("export des données : compte et séances, sans identifiant interne", exported.status() === 200 && data.account.email === email && data.sessions.length === 1 && !/"(id|userId)":\s*\d/.test(JSON.stringify(data)));
 
 // Examen blanc verrouillé, puis paiement simulé

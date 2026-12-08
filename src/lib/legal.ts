@@ -63,10 +63,14 @@ export function getLegal(doc: LegalDoc, lang: string): LegalPage {
           p: fr
             ? [
                 "Ton adresse e-mail, ta langue, ta fédération et ton niveau, tes réponses et tes scores, ton historique d'achat et des journaux techniques (dont l'adresse IP, pour limiter les abus).",
+                "Si tu choisis de les donner : ton prénom, ta tranche d'âge, ton pays, le mois prévu de ton examen, ton centre de formation, ton nombre de plongées, ton objectif et la façon dont tu nous as connus. Ces informations sont facultatives. Elles servent à adapter le service et à comprendre qui l'utilise.",
+                "Nous ne t'envoyons des e-mails commerciaux que si tu as coché la case prévue. Tu peux retirer ton accord à tout moment depuis la page Compte.",
                 "Nous ne collectons ni mot de passe (connexion par lien envoyé par e-mail), ni données de carte bancaire (traitées par Stripe).",
               ]
             : [
                 "Your email address, your language, your agency and level, your answers and scores, your purchase history and technical logs (including IP address, to limit abuse).",
+                "If you choose to give them: your first name, age range, country, planned exam month, dive center, number of dives, goal and how you heard about us. This information is optional. It is used to adapt the service and to understand who uses it.",
+                "We only send you marketing emails if you ticked the box for it. You can withdraw your consent at any time from the Account page.",
                 "We collect no password (login uses a link sent by email) and no card data (handled by Stripe).",
               ],
         },

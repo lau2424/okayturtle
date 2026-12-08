@@ -14,6 +14,8 @@ import { setUserLevel } from "@/lib/dal/catalog";
 import { finishAttempt, startExam, startPractice, submitAnswer, type AnswerResult } from "@/lib/dal/attempts";
 import { createReport } from "@/lib/dal/reports";
 import { createCheckout } from "@/lib/dal/billing";
+import { profilePending, saveProfile, skipProfile } from "@/lib/dal/profile";
+import { AGE_RANGES, COUNTRIES, DIVE_COUNTS, GOALS, REFERRALS } from "@/lib/profile";
 import { SESSION_COOKIE, SESSION_SIZES, canonicalEmail, isProd } from "@/lib/config";
 import { hashToken } from "@/lib/ids";
 
@@ -51,7 +53,9 @@ export async function verifyAction(formData: FormData): Promise<void> {
     if (isLocale(locale)) await db.update(schema.users).set({ locale }).where(eq(schema.users.id, user.id));
   }
   jar.delete(LEVEL_COOKIE);
-  redirect(user?.role === "admin" ? "/admin" : `/${locale}/dashboard`);
+  if (user?.role === "admin") redirect("/admin");
+  // Première connexion : écran de bienvenue facultatif, proposé une seule fois.
+  redirect(user && (await profilePending(user.id)) ? `/${locale}/welcome` : `/${locale}/dashboard`);
 }
 
 export async function logoutAction(formData: FormData): Promise<void> {
@@ -191,6 +195,40 @@ export async function updateAccountAction(_prev: FormState, formData: FormData):
   redirect(`/${input.data.locale}/account?saved=1`);
 }
 
+const optional = <T extends readonly [string, ...string[]]>(values: T) => z.union([z.literal(""), z.enum(values)]);
+const profileSchema = z.object({
+  firstName: z.string().trim().max(60).regex(/^[^<>\n\r]*$/),
+  ageRange: optional(AGE_RANGES),
+  country: z.string().refine((c) => c === "" || COUNTRIES.includes(c)),
+  examMonth: z.union([z.literal(""), z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/)]),
+  trainingCenter: z.string().trim().max(120).regex(/^[^<>\n\r]*$/),
+  referral: optional(REFERRALS),
+  diveCount: optional(DIVE_COUNTS),
+  goal: optional(GOALS),
+});
+
+export async function saveProfileAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/login`);
+  const field = (name: string) => String(formData.get(name) ?? "");
+  const input = profileSchema.safeParse({
+    firstName: field("firstName"), ageRange: field("ageRange"), country: field("country"), examMonth: field("examMonth"),
+    trainingCenter: field("trainingCenter"), referral: field("referral"), diveCount: field("diveCount"), goal: field("goal"),
+  });
+  if (!input.success) return { error: "generic" };
+  await saveProfile(user, { ...input.data, marketing: formData.get("marketing") === "on" });
+  redirect(formData.get("mode") === "account" ? `/${locale}/account?saved=1` : `/${locale}/dashboard`);
+}
+
+export async function skipProfileAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/login`);
+  await skipProfile(user);
+  redirect(`/${locale}/dashboard`);
+}
+
 export async function deleteAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const locale = lang(formData);
   const user = await getCurrentUser();
@@ -210,7 +248,11 @@ export async function deleteAccountAction(_prev: FormState, formData: FormData):
       .update(schema.users)
       // L'adresse canonique est conservée sous forme hachée : elle empêche de rejouer l'essai gratuit
       // en supprimant puis en recréant le compte, sans permettre de retrouver l'adresse.
-      .set({ email: anonymous, emailCanonical: `deleted:${hashToken(canonicalEmail(user.email))}`, blocked: true, levelId: null, locale: "en" })
+      .set({
+        email: anonymous, emailCanonical: `deleted:${hashToken(canonicalEmail(user.email))}`, blocked: true, levelId: null, locale: "en",
+        firstName: null, ageRange: null, country: null, examMonth: null, trainingCenter: null, referral: null, diveCount: null, goal: null,
+        marketingOptInAt: null,
+      })
       .where(eq(schema.users.id, user.id));
   });
   const jar = await cookies();
