@@ -39,7 +39,10 @@ async function currentEntitlement(userId: number, tier: Tier) {
  * Ouvre le droit d'accès lié à une commande. Idempotent :
  * la contrainte unique sur entitlements.order_id empêche tout doublon.
  */
-export async function fulfillOrder(orderId: number, paid: { amountCents: number | null; currency: string | null }): Promise<void> {
+export async function fulfillOrder(
+  orderId: number,
+  paid: { amountCents: number | null; currency: string | null; paymentIntentId?: string | null },
+): Promise<void> {
   await db.transaction(async (tx) => {
     const [order] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
     if (!order) return;
@@ -66,19 +69,47 @@ export async function fulfillOrder(orderId: number, paid: { amountCents: number 
     if (inserted.length === 0) return;
     await tx
       .update(schema.orders)
-      .set({ status: "paid", paidAt: new Date(), amountCents: paid.amountCents, currency: paid.currency })
+      .set({
+        status: "paid",
+        paidAt: new Date(),
+        amountCents: paid.amountCents,
+        currency: paid.currency,
+        stripePaymentIntentId: paid.paymentIntentId ?? null,
+      })
       .where(eq(schema.orders.id, order.id));
   });
 }
 
+/**
+ * Retire l'accès ouvert par une commande remboursée ou contestée.
+ * Les autres droits du compte (autre achat, accès offert) ne sont pas touchés.
+ */
+async function revokeOrder(paymentIntentId: string, status: "refunded" | "disputed"): Promise<void> {
+  const [order] = await db.select().from(schema.orders).where(eq(schema.orders.stripePaymentIntentId, paymentIntentId)).limit(1);
+  if (!order) return;
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.entitlements).where(eq(schema.entitlements.orderId, order.id));
+    await tx.update(schema.orders).set({ status }).where(eq(schema.orders.id, order.id));
+  });
+  await audit(null, `order.${status}`, `order:${order.publicId}`);
+}
+
+/** Vrai si un prix de prolongation réduit est configuré pour ce palier. */
+export function extensionDiscountConfigured(tier: Tier): boolean {
+  return paymentsMode() !== "stripe" || stripePriceId(tier, "extension") !== null;
+}
+
 export type CheckoutResult =
   | { ok: true; url: string }
-  | { ok: false; reason: "limited" | "off" | "no-price" | "error" };
+  | { ok: false; reason: "limited" | "off" | "no-price" | "error" | "covered" };
 
 export async function createCheckout(user: CurrentUser, tier: Tier, locale: string): Promise<CheckoutResult> {
   if (!(await rateLimit(`checkout:${user.id}`, 10, 3600))) return { ok: false, reason: "limited" };
   const mode = paymentsMode();
   if (mode === "off") return { ok: false, reason: "off" };
+
+  // Le palier moniteur inclut déjà le palier Divemaster : on évite un achat inutile.
+  if (tier === "divemaster" && (await currentEntitlement(user.id, "instructor"))) return { ok: false, reason: "covered" };
 
   const kind = (await currentEntitlement(user.id, tier)) ? "extension" : "purchase";
   const [order] = await db
@@ -94,6 +125,8 @@ export async function createCheckout(user: CurrentUser, tier: Tier, locale: stri
     return { ok: true, url: returnUrl };
   }
 
+  // Sans prix de prolongation configuré, la prolongation se fait au tarif normal.
+  // La page des tarifs l'annonce dans ce cas (extensionDiscountConfigured).
   const price = stripePriceId(tier, kind) ?? (kind === "extension" ? stripePriceId(tier, "purchase") : null);
   if (!price) return { ok: false, reason: "no-price" };
 
@@ -132,7 +165,10 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
         .from(schema.orders)
         .where(and(eq(schema.orders.publicId, session.client_reference_id), eq(schema.orders.stripeSessionId, session.id)))
         .limit(1);
-      if (order) await fulfillOrder(order.id, { amountCents: session.amount_total, currency: session.currency });
+      if (order) {
+        const intent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
+        await fulfillOrder(order.id, { amountCents: session.amount_total, currency: session.currency, paymentIntentId: intent });
+      }
     }
   } else if (event.type === "checkout.session.async_payment_failed") {
     const session = event.data.object as Stripe.Checkout.Session;
@@ -140,18 +176,27 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
       .update(schema.orders)
       .set({ status: "failed" })
       .where(and(eq(schema.orders.stripeSessionId, session.id), eq(schema.orders.status, "pending")));
+  } else if (event.type === "charge.refunded") {
+    // Remboursement total uniquement : un geste partiel ne retire pas l'accès.
+    const charge = event.data.object as Stripe.Charge;
+    const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : (charge.payment_intent?.id ?? null);
+    if (charge.refunded && intent) await revokeOrder(intent, "refunded");
+  } else if (event.type === "charge.dispute.created") {
+    const dispute = event.data.object as Stripe.Dispute;
+    const intent = typeof dispute.payment_intent === "string" ? dispute.payment_intent : (dispute.payment_intent?.id ?? null);
+    if (intent) await revokeOrder(intent, "disputed");
   }
 
   // Enregistré après traitement : si le traitement échoue, Stripe renvoie l'événement.
   await db.insert(schema.stripeEvents).values({ eventId: event.id, type: event.type }).onConflictDoNothing();
 }
 
-export async function getOrderStatus(user: CurrentUser, orderPublicId: string): Promise<"paid" | "pending" | "failed" | null> {
+export async function getOrderStatus(user: CurrentUser, orderPublicId: string): Promise<"paid" | "pending" | "failed" | "refunded" | "disputed" | null> {
   const [order] = await db
     .select({ status: schema.orders.status })
     .from(schema.orders)
     .where(and(eq(schema.orders.publicId, orderPublicId), eq(schema.orders.userId, user.id)))
     .limit(1);
   if (!order) return null;
-  return order.status as "paid" | "pending" | "failed";
+  return order.status as "paid" | "pending" | "failed" | "refunded" | "disputed";
 }
