@@ -1,0 +1,73 @@
+{
+  "brand": { "name": "Okay Turtle", "tagline": "Slow and steady passes the exam." },
+  "nav": { "dashboard": "Dashboard", "history": "History", "pricing": "Pricing", "account": "Account", "login": "Log in", "logout": "Log out", "start": "Start free", "language": "Language" },
+  "home": {
+    "title": "Pass your dive pro theory exam. No narcosis required.",
+    "subtitle": "Practice questions and timed mock exams for Divemaster and Instructor candidates, matched to your agency and your level.",
+    "cta": "Start free",
+    "secondary": "See pricing",
+    "p1t": "Your agency, your level", "p1d": "Pick them once. Domains, question counts, time limit and pass mark follow.",
+    "p2t": "Every answer explained", "p2d": "Get it wrong and you learn why, straight away.",
+    "p3t": "Know when you are ready", "p3d": "Scores by domain, session history and a readiness gauge built on your mock exams.",
+    "how": "How it works",
+    "s1": "Choose your agency and level", "s2": "Train in sessions of 10, 20 or 30 questions", "s3": "Sit a timed mock exam", "s4": "Fix your weak spots and go again"
+  },
+  "start": {
+    "fedTitle": "Which agency are you training with?", "fedHint": "Names are used only to tell you which exam you are preparing for.",
+    "levelTitle": "Which level are you preparing?", "tierDm": "Divemaster tier", "tierInstructor": "Instructor tier",
+    "formatTitle": "Mock exam format", "questions": "questions", "minutes": "minutes", "passMark": "pass mark",
+    "demoFormat": "Demo format. Not the official exam format.", "noFormat": "Exam format not available yet.",
+    "choose": "Choose", "back": "Back", "international": "International"
+  },
+  "login": {
+    "title": "Log in or create your account", "hint": "No password. We email you a single-use link.", "email": "Email address", "submit": "Email me a link",
+    "sentTitle": "Check your inbox", "sentBody": "If this address can log in, a link is on its way. It works once and expires in 15 minutes.",
+    "verifyTitle": "Almost there", "verifyBody": "Confirm to finish logging in on this device. Any other device will be logged out.", "verifyCta": "Log me in",
+    "invalid": "This link is invalid or has expired. Ask for a new one.", "rateLimited": "Too many attempts. Please wait a few minutes."
+  },
+  "dash": {
+    "hello": "Ready to dive in?", "ready": "Exam readiness", "readyNone": "Sit a mock exam to see your readiness.", "readyHint": "Average of your last three mock exams, compared with the pass mark.",
+    "practice": "Practice session", "practiceHint": "10, 20 or 30 questions, corrected one by one.",
+    "exam": "Mock exam", "examHint": "Timed, corrected at the end.",
+    "mistakes": "Review my mistakes", "mistakesHint": "Only the questions you got wrong.", "noMistakes": "No mistakes to review. Nice.",
+    "byDomain": "Score by domain", "recent": "Recent sessions", "empty": "Nothing here yet. Your first session is one tap away.",
+    "freeLeft": "Free questions left", "accessUntil": "Full access until", "noAccess": "Free account", "upgrade": "Get full access",
+    "chooseLevel": "Choose your agency and level to begin.", "changeLevel": "Change", "answered": "answered"
+  },
+  "session": {
+    "newTitle": "New practice session", "size": "Number of questions", "domain": "Domain", "allDomains": "All domains", "start": "Start",
+    "question": "Question", "of": "of", "submit": "Check my answer", "next": "Next question", "finish": "See my results",
+    "correct": "Correct", "incorrect": "Incorrect", "explanation": "Explanation",
+    "quotaReached": "You have used your free questions. Get full access to keep training.", "noQuestions": "No questions available for this choice yet.",
+    "fallbackEnglish": "Not translated yet. Shown in English.", "demoData": "Demo question, for testing only."
+  },
+  "exam": {
+    "title": "Mock exam", "intro": "The clock starts when you begin and keeps running on our side, even if you close the page.", "timeLeft": "Time left", "start": "Start the exam",
+    "finish": "Finish the exam", "confirmFinish": "Finish now? Unanswered questions count as wrong.", "answered": "answered",
+    "unavailable": "The mock exam is not available for this level yet: not enough validated questions.", "timeUp": "Time is up.",
+    "prev": "Previous", "next": "Next", "save": "Save answer", "saved": "Saved", "locked": "Full access is needed for mock exams."
+  },
+  "result": {
+    "title": "Results", "score": "Score", "passed": "Passed", "failed": "Not yet", "passMark": "Pass mark", "byDomain": "By domain", "review": "Review",
+    "yourAnswer": "Your answer", "rightAnswer": "Right answer", "noAnswer": "No answer", "back": "Back to dashboard", "again": "New session", "retired": "This question was withdrawn and does not count."
+  },
+  "history": { "title": "History", "date": "Date", "kind": "Type", "practice": "Practice", "mistakes": "Mistakes", "exam": "Mock exam", "score": "Score", "empty": "No finished session yet.", "evolution": "Your last sessions", "open": "Open", "inProgress": "In progress", "resume": "Resume" },
+  "report": { "error": "Report an error", "translation": "Wrong translation", "comment": "What is wrong?", "proposed": "Your corrected text", "send": "Send", "thanks": "Thank you. We will look at it.", "cancel": "Cancel", "tooMany": "Too many reports for now." },
+  "pricing": {
+    "title": "One payment. One month. No subscription.", "subtitle": "Start free. Pay only when you want the full question bank and the mock exams.",
+    "dm": "Divemaster", "dmDesc": "All Divemaster-tier levels, every agency.", "instructor": "Instructor", "instructorDesc": "All Instructor-tier levels, Divemaster included.",
+    "month": "for 1 month", "buy": "Get access", "extend": "Extend by 1 month", "extendPriceSoon": "Extension price to be announced.",
+    "f1": "Full question bank for your tier", "f2": "Timed mock exams", "f3": "Mistake review and statistics", "f4": "11 languages, metric and imperial",
+    "waiver": "I ask for immediate access and I understand that I lose my right of withdrawal once access starts. No refunds.", "waiverRequired": "Please tick the box to continue.",
+    "current": "Your access runs until", "needLogin": "Log in to buy", "notConfigured": "Payments are not configured yet.", "fake": "Test mode: payment is simulated."
+  },
+  "checkout": { "returnTitle": "Thank you", "pending": "Payment received. Your access is being activated, this usually takes a few seconds.", "active": "Your access is active.", "goDash": "Go to my dashboard", "refresh": "Check again" },
+  "account": {
+    "title": "Account", "email": "Email", "language": "Language", "units": "Units", "metric": "Metric (m, bar, L)", "imperial": "Imperial (ft, psi, cu ft)", "save": "Save", "saved": "Saved.",
+    "level": "Agency and level", "access": "Access", "none": "Free account", "until": "Full access until",
+    "deleteTitle": "Delete my account", "deleteHint": "This erases your account, your history and your scores. It cannot be undone.", "deleteCta": "Delete my account", "deleteConfirm": "Type DELETE to confirm"
+  },
+  "domains": { "physics": "Physics", "physiology": "Physiology", "decompression": "Decompression and planning", "equipment": "Equipment", "environment": "Environment", "skills": "Dive skills and organisation", "standards": "Agency standards" },
+  "footer": { "independent": "Okay Turtle is an independent training tool. It is not affiliated with, endorsed or approved by any of the agencies named. It does not replace your course, your instructor or official materials.", "terms": "Terms", "privacy": "Privacy" },
+  "errors": { "generic": "Something went wrong. Please try again.", "notFound": "This page drifted away.", "sessionEnded": "You were logged out because your account was used on another device.", "home": "Back to the surface" }
+}
