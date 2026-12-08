@@ -1,0 +1,255 @@
+import {
+  boolean,
+  integer,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  index,
+} from "drizzle-orm/pg-core";
+
+// Règle : `id` ne sort jamais du serveur. Seul `publicId` est exposé.
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+
+// ---------- Référentiel ----------
+
+export const federations = pgTable("federations", {
+  id: serial("id").primaryKey(),
+  publicId: text("public_id").notNull().unique(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  scope: text("scope").notNull(),
+  defaultUnits: text("default_units").notNull().default("metric"),
+  active: boolean("active").notNull().default(true),
+});
+
+export const levels = pgTable("levels", {
+  id: serial("id").primaryKey(),
+  publicId: text("public_id").notNull().unique(),
+  federationId: integer("federation_id").notNull().references(() => federations.id),
+  name: text("name").notNull(),
+  tier: text("tier").notNull(), // 'divemaster' | 'instructor'
+  active: boolean("active").notNull().default(true),
+});
+
+export const domains = pgTable("domains", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  safety: boolean("safety").notNull().default(false),
+  position: integer("position").notNull().default(0),
+});
+
+export const examFormats = pgTable("exam_formats", {
+  id: serial("id").primaryKey(),
+  levelId: integer("level_id").notNull().unique().references(() => levels.id),
+  durationMinutes: integer("duration_minutes").notNull(),
+  passPercent: integer("pass_percent").notNull(),
+  source: text("source").notNull().default(""),
+  // true tant que les valeurs ne viennent pas d'un document fourni par le porteur du projet
+  isDemo: boolean("is_demo").notNull().default(true),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const examFormatDomains = pgTable(
+  "exam_format_domains",
+  {
+    formatId: integer("format_id").notNull().references(() => examFormats.id, { onDelete: "cascade" }),
+    domainId: integer("domain_id").notNull().references(() => domains.id),
+    questionCount: integer("question_count").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.formatId, t.domainId] })],
+);
+
+// ---------- Banque de questions ----------
+
+export const questions = pgTable("questions", {
+  id: serial("id").primaryKey(),
+  publicId: text("public_id").notNull().unique(),
+  domainId: integer("domain_id").notNull().references(() => domains.id),
+  difficulty: integer("difficulty").notNull().default(1),
+  safety: boolean("safety").notNull().default(false),
+  isCalc: boolean("is_calc").notNull().default(false),
+  status: text("status").notNull().default("draft"), // draft | reviewed | validated | retired
+  version: integer("version").notNull().default(1),
+  sourceRef: text("source_ref").notNull().default(""), // jamais envoyé au client
+  isMock: boolean("is_mock").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const questionVariants = pgTable("question_variants", {
+  id: serial("id").primaryKey(),
+  questionId: integer("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
+  units: text("units").notNull().default("any"), // any | metric | imperial
+});
+
+export const questionTexts = pgTable(
+  "question_texts",
+  {
+    variantId: integer("variant_id").notNull().references(() => questionVariants.id, { onDelete: "cascade" }),
+    locale: text("locale").notNull(),
+    stem: text("stem").notNull(),
+    explanation: text("explanation").notNull(),
+    status: text("status").notNull().default("published"), // draft | checked | published | flagged
+  },
+  (t) => [primaryKey({ columns: [t.variantId, t.locale] })],
+);
+
+export const choices = pgTable("choices", {
+  id: serial("id").primaryKey(),
+  publicId: text("public_id").notNull().unique(),
+  variantId: integer("variant_id").notNull().references(() => questionVariants.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  correct: boolean("correct").notNull().default(false),
+});
+
+export const choiceTexts = pgTable(
+  "choice_texts",
+  {
+    choiceId: integer("choice_id").notNull().references(() => choices.id, { onDelete: "cascade" }),
+    locale: text("locale").notNull(),
+    text: text("text").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.choiceId, t.locale] })],
+);
+
+export const questionScopes = pgTable(
+  "question_scopes",
+  {
+    questionId: integer("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
+    levelId: integer("level_id").notNull().references(() => levels.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.questionId, t.levelId] })],
+);
+
+// ---------- Utilisateurs et accès ----------
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  publicId: text("public_id").notNull().unique(),
+  email: text("email").notNull().unique(),
+  locale: text("locale").notNull().default("en"),
+  units: text("units").notNull().default("metric"),
+  levelId: integer("level_id").references(() => levels.id),
+  role: text("role").notNull().default("candidate"), // candidate | admin
+  blocked: boolean("blocked").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const magicTokens = pgTable("magic_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+});
+
+export const sessions = pgTable("sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  publicId: text("public_id").notNull().unique(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  tier: text("tier").notNull(),
+  kind: text("kind").notNull(), // purchase | extension
+  amountCents: integer("amount_cents"),
+  currency: text("currency"),
+  stripeSessionId: text("stripe_session_id").unique(),
+  status: text("status").notNull().default("pending"), // pending | paid | failed
+  createdAt: ts("created_at").notNull().defaultNow(),
+  paidAt: ts("paid_at"),
+});
+
+export const entitlements = pgTable("entitlements", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tier: text("tier").notNull(),
+  startsAt: ts("starts_at").notNull(),
+  endsAt: ts("ends_at").notNull(),
+  // unique : une commande ne peut ouvrir qu'un seul droit (idempotence)
+  orderId: integer("order_id").unique().references(() => orders.id),
+});
+
+export const stripeEvents = pgTable("stripe_events", {
+  eventId: text("event_id").primaryKey(),
+  type: text("type").notNull(),
+  processedAt: ts("processed_at").notNull().defaultNow(),
+});
+
+// ---------- Activité ----------
+
+export const attempts = pgTable(
+  "attempts",
+  {
+    id: serial("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    levelId: integer("level_id").notNull().references(() => levels.id),
+    kind: text("kind").notNull(), // practice | mistakes | exam
+    domainId: integer("domain_id").references(() => domains.id),
+    locale: text("locale").notNull(),
+    units: text("units").notNull(),
+    size: integer("size").notNull(),
+    passPercent: integer("pass_percent"),
+    startedAt: ts("started_at").notNull().defaultNow(),
+    deadlineAt: ts("deadline_at"),
+    finishedAt: ts("finished_at"),
+    correctCount: integer("correct_count"),
+  },
+  (t) => [index("attempts_user_idx").on(t.userId, t.startedAt)],
+);
+
+export const attemptQuestions = pgTable(
+  "attempt_questions",
+  {
+    id: serial("id").primaryKey(),
+    attemptId: integer("attempt_id").notNull().references(() => attempts.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    questionId: integer("question_id").notNull().references(() => questions.id),
+    variantId: integer("variant_id").notNull().references(() => questionVariants.id),
+    choiceOrder: integer("choice_order").array().notNull(),
+    answerChoiceId: integer("answer_choice_id"),
+    isCorrect: boolean("is_correct"),
+    answeredAt: ts("answered_at"),
+  },
+  (t) => [uniqueIndex("attempt_questions_pos").on(t.attemptId, t.position)],
+);
+
+export const reports = pgTable("reports", {
+  id: serial("id").primaryKey(),
+  publicId: text("public_id").notNull().unique(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  questionId: integer("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
+  locale: text("locale").notNull(),
+  kind: text("kind").notNull(), // content | translation
+  comment: text("comment").notNull().default(""),
+  proposedText: text("proposed_text").notNull().default(""),
+  status: text("status").notNull().default("open"), // open | accepted | rejected
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const auditLog = pgTable("audit_log", {
+  id: serial("id").primaryKey(),
+  actorUserId: integer("actor_user_id"),
+  action: text("action").notNull(),
+  target: text("target").notNull().default(""),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").notNull(),
+    windowStart: ts("window_start").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+);
