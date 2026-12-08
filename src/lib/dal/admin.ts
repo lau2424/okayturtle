@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { audit } from "../audit";
 import { ACCESS_DAYS } from "../config";
@@ -10,15 +10,15 @@ import { requireAdmin } from "./auth";
 export async function listReports(status: "open" | "accepted" | "rejected" = "open") {
   await requireAdmin();
   const rows = await db.execute<{
-    public_id: string; kind: string; locale: string; comment: string; proposed_text: string; created_at: Date;
+    public_id: string; kind: string; locale: string; comment: string; proposed_text: string; created_at: Date; variant_id: number | null;
     question_public_id: string; question_status: string; stem_en: string | null; stem_locale: string | null; email: string;
   }>(sql`
-    select r.public_id, r.kind, r.locale, r.comment, r.proposed_text, r.created_at,
+    select r.public_id, r.kind, r.locale, r.comment, r.proposed_text, r.created_at, r.variant_id,
            q.public_id as question_public_id, q.status as question_status, u.email,
            (select t.stem from question_texts t join question_variants v on v.id = t.variant_id
-             where v.question_id = q.id and t.locale = 'en' order by v.id limit 1) as stem_en,
+             where v.question_id = q.id and t.locale = 'en' and (r.variant_id is null or v.id = r.variant_id) order by v.id limit 1) as stem_en,
            (select t.stem from question_texts t join question_variants v on v.id = t.variant_id
-             where v.question_id = q.id and t.locale = r.locale order by v.id limit 1) as stem_locale
+             where v.question_id = q.id and t.locale = r.locale and (r.variant_id is null or v.id = r.variant_id) order by v.id limit 1) as stem_locale
     from reports r
     join questions q on q.id = r.question_id
     join users u on u.id = r.user_id
@@ -30,6 +30,8 @@ export async function listReports(status: "open" | "accepted" | "rejected" = "op
     publicId: r.public_id, kind: r.kind, locale: r.locale, comment: r.comment, proposedText: r.proposed_text,
     createdAt: new Date(r.created_at), questionPublicId: r.question_public_id, questionStatus: r.question_status,
     stemEn: r.stem_en ?? "", stemLocale: r.stem_locale ?? "", email: r.email,
+    // Applicable en un clic : correction de traduction avec un texte, sur une variante connue.
+    canApply: r.kind === "translation" && r.locale !== "en" && r.proposed_text.trim() !== "" && r.variant_id !== null && r.stem_locale !== null,
   }));
 }
 
@@ -37,6 +39,25 @@ export async function resolveReport(reportPublicId: string, decision: "accepted"
   const admin = await requireAdmin();
   await db.update(schema.reports).set({ status: decision }).where(eq(schema.reports.publicId, reportPublicId));
   await audit(admin.id, `report.${decision}`, reportPublicId);
+}
+
+/**
+ * Remplace l'énoncé traduit par le texte proposé par le candidat, puis clôt le signalement.
+ * Seul l'énoncé est concerné : propositions et explication se corrigent sur la fiche de la question.
+ */
+export async function applyReportProposal(reportPublicId: string) {
+  const admin = await requireAdmin();
+  const [r] = await db.select().from(schema.reports).where(and(eq(schema.reports.publicId, reportPublicId), eq(schema.reports.status, "open"))).limit(1);
+  if (!r || r.kind !== "translation" || r.locale === "en" || !r.variantId || !r.proposedText.trim()) return;
+  await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(schema.questionTexts)
+      .set({ stem: r.proposedText.trim().slice(0, 2000), status: "published" })
+      .where(and(eq(schema.questionTexts.variantId, r.variantId!), eq(schema.questionTexts.locale, r.locale)))
+      .returning({ variantId: schema.questionTexts.variantId });
+    if (updated.length > 0) await tx.update(schema.reports).set({ status: "accepted" }).where(eq(schema.reports.id, r.id));
+  });
+  await audit(admin.id, "report.applied", reportPublicId);
 }
 
 export async function listQuestions(filter: { status?: string; domain?: string }) {
@@ -104,10 +125,60 @@ export async function getQuestionForEdit(questionPublicId: string) {
       })),
     });
   }
+  const domains = await db.select().from(schema.domains).orderBy(asc(schema.domains.position));
+  const levels = await db
+    .select({ publicId: schema.levels.publicId, name: schema.levels.name, tier: schema.levels.tier, federation: schema.federations.name, id: schema.levels.id })
+    .from(schema.levels)
+    .innerJoin(schema.federations, eq(schema.federations.id, schema.levels.federationId))
+    .orderBy(asc(schema.federations.id), asc(schema.levels.id));
+  const scopes = await db.select().from(schema.questionScopes).where(eq(schema.questionScopes.questionId, q.q.id));
   return {
     publicId: q.q.publicId, status: q.q.status, domain: q.domain, version: q.q.version, safety: q.q.safety,
-    isCalc: q.q.isCalc, isMock: q.q.isMock, sourceRef: q.q.sourceRef, variants: out,
+    isCalc: q.q.isCalc, isMock: q.q.isMock, sourceRef: q.q.sourceRef, difficulty: q.q.difficulty, variants: out,
+    domains: domains.map((d) => d.code),
+    levels: levels.map((l) => ({ publicId: l.publicId, name: l.name, tier: l.tier, federation: l.federation, checked: scopes.some((sc) => sc.levelId === l.id) })),
   };
+}
+
+/** Réglages d'une question : domaine, marques, source et niveaux où elle est servie. */
+export async function saveQuestionMeta(input: {
+  questionPublicId: string; domain: string; safety: boolean; isCalc: boolean; difficulty: number; sourceRef: string; levelPublicIds: string[];
+}) {
+  const admin = await requireAdmin();
+  const [q] = await db.select().from(schema.questions).where(eq(schema.questions.publicId, input.questionPublicId)).limit(1);
+  const [domain] = await db.select().from(schema.domains).where(eq(schema.domains.code, input.domain)).limit(1);
+  if (!q || !domain) return;
+  const levels = input.levelPublicIds.length
+    ? await db.select({ id: schema.levels.id }).from(schema.levels).where(inArray(schema.levels.publicId, input.levelPublicIds))
+    : [];
+  await db.transaction(async (tx) => {
+    await tx
+      .update(schema.questions)
+      .set({ domainId: domain.id, safety: input.safety, isCalc: input.isCalc, difficulty: input.difficulty, sourceRef: input.sourceRef })
+      .where(eq(schema.questions.id, q.id));
+    await tx.delete(schema.questionScopes).where(eq(schema.questionScopes.questionId, q.id));
+    if (levels.length > 0) await tx.insert(schema.questionScopes).values(levels.map((l) => ({ questionId: q.id, levelId: l.id })));
+  });
+  await audit(admin.id, "question.meta.saved", input.questionPublicId);
+}
+
+/** Change la bonne réponse d'une variante. La question repasse en brouillon : elle doit être revalidée. */
+export async function setCorrectChoice(questionPublicId: string, choicePublicId: string) {
+  const admin = await requireAdmin();
+  const [row] = await db
+    .select({ choiceId: schema.choices.id, variantId: schema.choices.variantId, questionId: schema.questions.id, version: schema.questions.version })
+    .from(schema.choices)
+    .innerJoin(schema.questionVariants, eq(schema.questionVariants.id, schema.choices.variantId))
+    .innerJoin(schema.questions, eq(schema.questions.id, schema.questionVariants.questionId))
+    .where(and(eq(schema.choices.publicId, choicePublicId), eq(schema.questions.publicId, questionPublicId)))
+    .limit(1);
+  if (!row) return;
+  await db.transaction(async (tx) => {
+    await tx.update(schema.choices).set({ correct: false }).where(eq(schema.choices.variantId, row.variantId));
+    await tx.update(schema.choices).set({ correct: true }).where(eq(schema.choices.id, row.choiceId));
+    await tx.update(schema.questions).set({ status: "draft", version: row.version + 1 }).where(eq(schema.questions.id, row.questionId));
+  });
+  await audit(admin.id, "question.correct.changed", questionPublicId);
 }
 
 /** Modifie le texte d'une question dans une langue. Modifier l'anglais remet les traductions en brouillon. */
@@ -264,7 +335,7 @@ export async function listSales() {
     order by o.created_at desc limit 300
   `);
   const [totals] = await db.execute<{ users: number; buyers: number; paid: number; revenue: number }>(sql`
-    select (select count(*)::int from users where blocked = false) as users,
+    select (select count(*)::int from users where blocked = false and verified_at is not null) as users,
            (select count(distinct user_id)::int from orders where status = 'paid') as buyers,
            (select count(*)::int from orders where status = 'paid') as paid,
            (select coalesce(sum(amount_cents), 0)::int from orders where status = 'paid') as revenue

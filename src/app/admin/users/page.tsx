@@ -1,5 +1,6 @@
 import { listUsers } from "@/lib/dal/admin";
 import { blockUserAction, grantAccessAction } from "../actions";
+import { LocalTime } from "@/components/LocalTime";
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
@@ -19,7 +20,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             {users.map((u) => (
               <tr key={u.publicId}>
                 <td dir="ltr">{u.email} {u.role === "admin" && <span className="tag tag-orange">admin</span>} {u.blocked && <span className="tag tag-peach">bloqué</span>}</td>
-                <td>{u.createdAt.toLocaleDateString("fr-FR")}</td>
+                <td><LocalTime iso={u.createdAt.toISOString()} lang="fr" /></td>
                 <td>{u.locale}</td>
                 <td>{u.answered}</td>
                 <td>{u.endsAt ? `${u.tier} jusqu'au ${u.endsAt.toLocaleDateString("fr-FR")}` : "gratuit"}</td>

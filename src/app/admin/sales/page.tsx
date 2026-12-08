@@ -1,4 +1,5 @@
 import { listSales } from "@/lib/dal/admin";
+import { LocalTime } from "@/components/LocalTime";
 
 const eur = (cents: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100);
 
@@ -23,7 +24,7 @@ export default async function SalesPage() {
           <tbody>
             {orders.map((o) => (
               <tr key={o.publicId}>
-                <td>{o.createdAt.toLocaleString("fr-FR")}</td><td dir="ltr">{o.email}</td><td>{o.tier}</td>
+                <td><LocalTime iso={o.createdAt.toISOString()} lang="fr" time /></td><td dir="ltr">{o.email}</td><td>{o.tier}</td>
                 <td>{o.kind === "extension" ? "prolongation" : "achat"}</td><td>{o.status}</td>
                 <td>{o.amountCents === null ? "—" : eur(o.amountCents)}</td>
               </tr>

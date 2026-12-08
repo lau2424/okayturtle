@@ -6,7 +6,9 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/dal/auth";
-import { grantAccess, resolveReport, saveFormat, saveQuestionText, setQuestionStatus, setUserBlocked } from "@/lib/dal/admin";
+import {
+  applyReportProposal, grantAccess, resolveReport, saveFormat, saveQuestionMeta, saveQuestionText, setCorrectChoice, setQuestionStatus, setUserBlocked,
+} from "@/lib/dal/admin";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{16,32}$/);
 
@@ -100,4 +102,41 @@ export async function grantAccessAction(formData: FormData) {
   const input = z.object({ user: id, tier: z.enum(["divemaster", "instructor"]) }).safeParse({ user: formData.get("user"), tier: formData.get("tier") });
   if (input.success) await grantAccess(input.data.user, input.data.tier);
   back(formData, "/admin/users");
+}
+
+export async function applyProposalAction(formData: FormData) {
+  await requireAdmin();
+  const report = id.safeParse(formData.get("report"));
+  if (report.success) await applyReportProposal(report.data);
+  back(formData, "/admin");
+}
+
+export async function saveMetaAction(formData: FormData) {
+  await requireAdmin();
+  const input = z
+    .object({
+      question: id,
+      domain: z.string().regex(/^[a-z]{1,20}$/),
+      difficulty: z.coerce.number().int().min(1).max(3),
+      sourceRef: z.string().max(300),
+      levels: z.array(id).max(200),
+    })
+    .safeParse({
+      question: formData.get("question"), domain: formData.get("domain"), difficulty: formData.get("difficulty"),
+      sourceRef: String(formData.get("sourceRef") ?? ""), levels: formData.getAll("level").map(String),
+    });
+  if (input.success) {
+    await saveQuestionMeta({
+      questionPublicId: input.data.question, domain: input.data.domain, difficulty: input.data.difficulty, sourceRef: input.data.sourceRef,
+      safety: formData.get("safety") === "on", isCalc: formData.get("isCalc") === "on", levelPublicIds: input.data.levels,
+    });
+  }
+  back(formData, "/admin/questions");
+}
+
+export async function correctChoiceAction(formData: FormData) {
+  await requireAdmin();
+  const input = z.object({ question: id, choice: id }).safeParse({ question: formData.get("question"), choice: formData.get("choice") });
+  if (input.success) await setCorrectChoice(input.data.question, input.data.choice);
+  back(formData, "/admin/questions");
 }
