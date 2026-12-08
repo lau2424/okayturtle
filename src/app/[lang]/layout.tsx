@@ -1,0 +1,69 @@
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { Fredoka, Nunito_Sans } from "next/font/google";
+import { connection } from "next/server";
+import "../globals.css";
+import { dirOf } from "@/lib/i18n/config";
+import { pageContext } from "@/lib/page";
+import { getCurrentUser } from "@/lib/dal/auth";
+import { logoutAction } from "../actions";
+import { LangSwitcher } from "@/components/LangSwitcher";
+import { ServiceWorker } from "@/components/ServiceWorker";
+import { Turtle } from "@/components/Turtle";
+
+const display = Fredoka({ subsets: ["latin", "latin-ext"], weight: ["500", "600"], variable: "--font-display-latin", display: "swap" });
+const body = Nunito_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-body-latin", display: "swap" });
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { t } = await pageContext(params);
+  return { title: { default: t.brand.name, template: `%s · ${t.brand.name}` }, description: t.home.subtitle };
+}
+
+export const viewport: Viewport = { themeColor: "#213E6D", width: "device-width", initialScale: 1 };
+
+export default async function LangLayout({ children, params }: { children: ReactNode; params: Promise<{ lang: string }> }) {
+  // Rendu dynamique partout : nécessaire au nonce de la CSP.
+  await connection();
+  const { lang, t } = await pageContext(params);
+  const user = await getCurrentUser();
+
+  return (
+    <html lang={lang} dir={dirOf(lang)} className={`${display.variable} ${body.variable}`}>
+      <body className="min-h-dvh flex flex-col">
+        <header className="shell flex items-center justify-between gap-3 py-4">
+          <Link href={user ? `/${lang}/dashboard` : `/${lang}`} className="flex items-center gap-2 no-underline whitespace-nowrap">
+            <Turtle className="w-12 h-10" />
+            <span className="font-display text-lg sm:text-xl font-semibold">{t.brand.name}</span>
+          </Link>
+          <nav className="flex items-center gap-2 justify-end">
+            {user ? (
+              <>
+                <Link className="btn btn-light btn-sm max-sm:hidden" href={`/${lang}/history`}>{t.nav.history}</Link>
+                <Link className="btn btn-light btn-sm" href={`/${lang}/account`}>{t.nav.account}</Link>
+                <form action={logoutAction} className="max-sm:hidden">
+                  <input type="hidden" name="lang" value={lang} />
+                  <button className="btn btn-light btn-sm" type="submit">{t.nav.logout}</button>
+                </form>
+              </>
+            ) : (
+              <>
+                <Link className="btn btn-light btn-sm max-sm:hidden" href={`/${lang}/pricing`}>{t.nav.pricing}</Link>
+                <Link className="btn btn-light btn-sm" href={`/${lang}/login`}>{t.nav.login}</Link>
+              </>
+            )}
+            <LangSwitcher current={lang} label={t.nav.language} />
+          </nav>
+        </header>
+        <main className="flex-1 pb-16">{children}</main>
+        <footer className="bg-navy text-cream">
+          <div className="shell py-8 text-sm stack">
+            <p className="font-display text-lg">{t.brand.name} · {t.brand.tagline}</p>
+            <p className="opacity-85 max-w-3xl">{t.footer.independent}</p>
+          </div>
+        </footer>
+        <ServiceWorker />
+      </body>
+    </html>
+  );
+}

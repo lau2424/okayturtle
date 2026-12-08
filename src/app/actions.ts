@@ -1,0 +1,206 @@
+"use server";
+
+// Chaque action est un point d'entrée public : validation par schéma,
+// puis authentification, puis autorisation dans la couche d'accès aux données.
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { isLocale, locales } from "@/lib/i18n/config";
+import { consumeMagicLink, getCurrentUser, logout, requestMagicLink } from "@/lib/dal/auth";
+import { setUserLevel } from "@/lib/dal/catalog";
+import { finishAttempt, startExam, startPractice, submitAnswer, type AnswerResult } from "@/lib/dal/attempts";
+import { createReport } from "@/lib/dal/reports";
+import { createCheckout } from "@/lib/dal/billing";
+import { isProd } from "@/lib/config";
+
+const LEVEL_COOKIE = "ot_level";
+const localeSchema = z.enum(locales);
+const publicIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16,32}$/);
+
+function lang(formData: FormData): string {
+  const parsed = localeSchema.safeParse(formData.get("lang"));
+  return parsed.success ? parsed.data : "en";
+}
+
+export type FormState = { error?: string } | null;
+
+export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const locale = lang(formData);
+  const email = z.email().max(254).safeParse(String(formData.get("email") ?? "").trim());
+  if (!email.success) return { error: "invalid" };
+  const result = await requestMagicLink(email.data, isLocale(locale) ? locale : "en");
+  if (result === "limited") return { error: "limited" };
+  redirect(`/${locale}/login/sent`);
+}
+
+export async function verifyAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const token = z.string().min(20).max(100).safeParse(formData.get("token"));
+  if (!token.success || !(await consumeMagicLink(token.data))) redirect(`/${locale}/login?e=invalid`);
+
+  // Applique le niveau choisi avant la connexion, s'il y en a un.
+  const jar = await cookies();
+  const pending = publicIdSchema.safeParse(jar.get(LEVEL_COOKIE)?.value);
+  const user = await getCurrentUser();
+  if (user) {
+    if (pending.success) await setUserLevel(user, pending.data);
+    if (isLocale(locale)) await db.update(schema.users).set({ locale }).where(eq(schema.users.id, user.id));
+  }
+  jar.delete(LEVEL_COOKIE);
+  redirect(user?.role === "admin" ? "/admin" : `/${locale}/dashboard`);
+}
+
+export async function logoutAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  await logout();
+  redirect(`/${locale}`);
+}
+
+export async function chooseLevelAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const level = publicIdSchema.safeParse(formData.get("level"));
+  if (!level.success) redirect(`/${locale}/start`);
+  const user = await getCurrentUser();
+  if (user) {
+    await setUserLevel(user, level.data);
+    redirect(`/${locale}/dashboard`);
+  }
+  const jar = await cookies();
+  jar.set(LEVEL_COOKIE, level.data, { httpOnly: true, secure: isProd, sameSite: "lax", path: "/", maxAge: 3600 });
+  redirect(`/${locale}/login`);
+}
+
+export async function startPracticeAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/login`);
+  const input = z
+    .object({
+      size: z.coerce.number().int().refine((n) => [10, 20, 30].includes(n)),
+      domain: z.string().regex(/^[a-z]{0,20}$/),
+      mistakes: z.boolean(),
+    })
+    .safeParse({
+      size: formData.get("size") ?? 20,
+      domain: String(formData.get("domain") ?? ""),
+      mistakes: formData.get("mistakes") === "1",
+    });
+  if (!input.success) redirect(`/${locale}/practice?e=empty`);
+  const result = await startPractice(user, {
+    size: input.data.size,
+    domainCode: input.data.domain || null,
+    mistakes: input.data.mistakes,
+    locale,
+  });
+  if (!result.ok) redirect(result.reason === "no-level" ? `/${locale}/start` : `/${locale}/practice?e=${result.reason}`);
+  redirect(`/${locale}/attempt/${result.publicId}`);
+}
+
+export async function startExamAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/login`);
+  const result = await startExam(user, locale);
+  if (!result.ok) redirect(result.reason === "no-level" ? `/${locale}/start` : `/${locale}/exam?e=${result.reason}`);
+  redirect(`/${locale}/attempt/${result.publicId}`);
+}
+
+const answerSchema = z.object({
+  attemptId: publicIdSchema,
+  position: z.number().int().min(1).max(500),
+  choiceId: publicIdSchema,
+  locale: localeSchema,
+});
+
+export async function answerAction(raw: unknown): Promise<AnswerResult> {
+  const input = answerSchema.safeParse(raw);
+  if (!input.success) return { ok: false, reason: "invalid" };
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, reason: "not-found" };
+  return submitAnswer(user, {
+    attemptPublicId: input.data.attemptId,
+    position: input.data.position,
+    choicePublicId: input.data.choiceId,
+    locale: input.data.locale,
+  });
+}
+
+export async function finishAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/login`);
+  const attempt = publicIdSchema.safeParse(formData.get("attempt"));
+  if (!attempt.success || !(await finishAttempt(user, attempt.data))) redirect(`/${locale}/dashboard`);
+  redirect(`/${locale}/attempt/${attempt.data}/result`);
+}
+
+const reportSchema = z.object({
+  questionId: publicIdSchema,
+  kind: z.enum(["content", "translation"]),
+  comment: z.string().max(1000),
+  proposedText: z.string().max(2000),
+  locale: localeSchema,
+});
+
+export async function reportAction(raw: unknown): Promise<"ok" | "limited" | "invalid"> {
+  const input = reportSchema.safeParse(raw);
+  if (!input.success) return "invalid";
+  const user = await getCurrentUser();
+  if (!user) return "invalid";
+  return createReport(user, {
+    questionPublicId: input.data.questionId,
+    kind: input.data.kind,
+    comment: input.data.comment,
+    proposedText: input.data.proposedText,
+    locale: input.data.locale,
+  });
+}
+
+export async function checkoutAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/login`);
+  // Le navigateur n'envoie que le palier. Le prix est choisi côté serveur.
+  const tier = z.enum(["divemaster", "instructor"]).safeParse(formData.get("tier"));
+  if (!tier.success) return { error: "generic" };
+  if (formData.get("waiver") !== "on") return { error: "waiver" };
+  const result = await createCheckout(user, tier.data, locale);
+  if (!result.ok) return { error: result.reason === "off" || result.reason === "no-price" ? "off" : "generic" };
+  redirect(result.url);
+}
+
+export async function updateAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/login`);
+  const input = z
+    .object({ locale: localeSchema, units: z.enum(["metric", "imperial"]) })
+    .safeParse({ locale: formData.get("locale"), units: formData.get("units") });
+  if (!input.success) return { error: "generic" };
+  await db.update(schema.users).set({ locale: input.data.locale, units: input.data.units }).where(eq(schema.users.id, user.id));
+  redirect(`/${input.data.locale}/account?saved=1`);
+}
+
+export async function deleteAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/login`);
+  if (formData.get("confirm") !== "DELETE") return { error: "confirm" };
+  if (user.role === "admin") return { error: "generic" };
+  // Les commandes sont conservées sans lien nominatif : obligation comptable (durée à fixer, question ouverte n° 36).
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.entitlements).where(eq(schema.entitlements.userId, user.id));
+    const anonymous = `deleted-${user.publicId}@invalid`;
+    await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
+    await tx.delete(schema.magicTokens).where(eq(schema.magicTokens.userId, user.id));
+    await tx.delete(schema.attempts).where(eq(schema.attempts.userId, user.id));
+    await tx.delete(schema.reports).where(eq(schema.reports.userId, user.id));
+    await tx.update(schema.users).set({ email: anonymous, blocked: true, levelId: null }).where(eq(schema.users.id, user.id));
+  });
+  const jar = await cookies();
+  jar.delete("ot_session");
+  redirect(`/${locale}`);
+}
