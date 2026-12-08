@@ -130,8 +130,14 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   publicId: text("public_id").notNull().unique(),
   email: text("email").notNull().unique(),
+  // Adresse sans alias (« +xxx », points Gmail) : sert au quota gratuit partagé entre alias.
+  emailCanonical: text("email_canonical").notNull().default(""),
+  // Renseigné à la première connexion réussie. Un compte jamais confirmé est purgé.
+  verifiedAt: ts("verified_at"),
   locale: text("locale").notNull().default("en"),
   units: text("units").notNull().default("metric"),
+  // true quand l'utilisateur a choisi lui-même ses unités : la fédération ne les change plus.
+  unitsSet: boolean("units_set").notNull().default(false),
   levelId: integer("level_id").references(() => levels.id),
   role: text("role").notNull().default("candidate"), // candidate | admin
   blocked: boolean("blocked").notNull().default(false),
@@ -163,7 +169,8 @@ export const orders = pgTable("orders", {
   amountCents: integer("amount_cents"),
   currency: text("currency"),
   stripeSessionId: text("stripe_session_id").unique(),
-  status: text("status").notNull().default("pending"), // pending | paid | failed
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  status: text("status").notNull().default("pending"), // pending | paid | failed | refunded | disputed
   createdAt: ts("created_at").notNull().defaultNow(),
   paidAt: ts("paid_at"),
 });

@@ -29,3 +29,19 @@ export const isProd = process.env.NODE_ENV === "production";
 export function fakePaymentsEnabled(): boolean {
   return !isProd && process.env.DEV_FAKE_PAYMENTS === "1" && !process.env.STRIPE_SECRET_KEY;
 }
+
+// Protection de la banque : plafonds par compte (question ouverte n° 43, valeurs provisoires).
+export const MAX_ATTEMPTS_PER_HOUR = 12;
+export const MAX_QUESTIONS_PER_DAY = 300;
+// Tailles de séance décidées par le porteur du projet.
+export const SESSION_SIZES = [20, 30] as const;
+
+/** Adresse canonique : sans alias « +xxx », et sans points pour Gmail. */
+export function canonicalEmail(email: string): string {
+  const [localRaw, domainRaw = ""] = email.trim().toLowerCase().split("@");
+  let local = localRaw.split("+")[0];
+  let domain = domainRaw;
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") local = local.replace(/\./g, "");
+  return `${local}@${domain}`;
+}

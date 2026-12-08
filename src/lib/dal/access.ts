@@ -27,12 +27,22 @@ export function covers(access: Access, levelTier: Tier): boolean {
   return access.tier === "instructor" || access.tier === levelTier;
 }
 
-/** Questions gratuites restantes : le quota porte sur les questions servies, pas seulement répondues. */
+/**
+ * Questions gratuites restantes. Le quota porte sur les questions auxquelles le candidat a répondu,
+ * et il est partagé entre les comptes dont l'adresse canonique est la même (alias).
+ */
+export async function freeAnswered(userId: number): Promise<number> {
+  const rows = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n
+    from attempt_questions aq
+    join attempts a on a.id = aq.attempt_id
+    join users u on u.id = a.user_id
+    where aq.answer_choice_id is not null
+      and u.email_canonical = (select email_canonical from users where id = ${userId})
+  `);
+  return Number(rows[0]?.n ?? 0);
+}
+
 export async function freeRemaining(userId: number): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(schema.attemptQuestions)
-    .innerJoin(schema.attempts, eq(schema.attempts.id, schema.attemptQuestions.attemptId))
-    .where(eq(schema.attempts.userId, userId));
-  return Math.max(0, freeQuota() - (row?.n ?? 0));
+  return Math.max(0, freeQuota() - (await freeAnswered(userId)));
 }
