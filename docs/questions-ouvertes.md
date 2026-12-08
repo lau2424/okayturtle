@@ -1,0 +1,88 @@
+# Questions ouvertes
+
+Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2026-12-08.
+
+## Bloquant pour la suite
+
+| # | Question | Qui | Document |
+|---|---|---|---|
+| 1 | Format d'examen de chaque couple fédération et niveau : domaines, nombre de questions, durée, seuil | Porteur du projet | 04 |
+| 2 | Pour chaque fédération, quels niveaux entrent dans le palier Divemaster et dans le palier moniteur | Porteur du projet | 04 |
+| 3 | PDF déposés dans `sources/`, avec origine et droits de chacun | Porteur du projet, Claire | 12 |
+| 4 | Choix techniques appliqués au premier développement (fiche 017) : à confirmer ou corriger | Porteur du projet | 09 |
+| 5 | Authentification : écrite sur mesure (fiche 017). À confirmer | Porteur du projet, Nadia | 09 |
+| 6 | Modèle de données appliqué tel que proposé : à confirmer | Porteur du projet | 10 |
+
+## Produit
+
+| # | Question | Document |
+|---|---|---|
+| 7 | Taille du quota gratuit (provisoire dans le code : 20 questions) | 10, 11 |
+| 8 | Prix de la prolongation, par palier | 11 |
+| 9 | Passage du palier Divemaster au palier moniteur : différence ou achat complet | 11 |
+| 10 | Devises : euro seul ou prix locaux | 11 |
+| 11 | Code de réduction pour les formateurs | 11 |
+| 12 | Calcul exact de l'indicateur « prêt pour l'examen » | 08 |
+| 13 | Forme du récapitulatif partageable : lien révocable, fichier ou e-mail | 08 |
+| 14 | Traduction manquante : repli sur l'anglais ou question exclue | 07, 16 |
+| 15 | Entraînement en QCM pour une fédération dont l'examen n'est pas un QCM | 04 |
+| 16 | Durée de conservation de l'historique après la fin d'accès | 10, 12 |
+| 17 | Ordre de coupe si le périmètre ne tient pas dans le mois | 03 |
+
+## Contenu
+
+| # | Question | Document |
+|---|---|---|
+| 18 | La FFESSM a-t-elle un équivalent des « standards » à l'examen | 04 |
+| 19 | Liste définitive des domaines et découpage par fédération | 05 |
+| 20 | Nombre de niveaux de difficulté et leur définition | 05 |
+| 21 | Taux d'échantillonnage de la relecture hors domaines sécurité | 06 |
+| 22 | Cible de 1 500 questions à confirmer après le lot pilote | 05 |
+| 23 | Suivi des mises à jour des standards de chaque fédération | 06 |
+
+## Langues
+
+| # | Question | Document |
+|---|---|---|
+| 24 | Chinois : simplifié, traditionnel ou les deux | 07 |
+| 25 | Portugais : Portugal, Brésil ou les deux | 07 |
+| 26 | Espagnol : Espagne, Amérique latine ou neutre | 07 |
+| 27 | Glossaire des neuf langues hors anglais et français | glossaire |
+| 28 | Système d'unités par défaut de chaque fédération et région | 04, 07 |
+
+## Marché
+
+| # | Question | Document |
+|---|---|---|
+| 29 | Nombre de candidats par an et par fédération | 01 |
+| 30 | Recensement des outils concurrents, leurs prix et leurs langues | 01 |
+| 31 | Usage de la liste de 15 000 adresses de centres | 12, 17 |
+
+## Juridique et administratif
+
+| # | Question | Document |
+|---|---|---|
+| 32 | Analyse du risque de droit d'auteur, surtout sur les standards, à faire avant une cession | 12 |
+| 33 | Formulation de la renonciation au droit de rétractation | 12 |
+| 34 | TVA : guichet unique, paramétrage de Stripe Tax, ventes hors Union | 12 |
+| 35 | Loi applicable et langue de référence des conditions de vente | 12 |
+| 36 | Durées de conservation des données | 12 |
+| 37 | Mesure d'audience : laquelle, avec ou sans consentement | 12 |
+| 38 | Nom définitif, nom de domaine, disponibilité de la marque | 17 |
+
+## Technique
+
+| # | Question | Document |
+|---|---|---|
+| 39 | Fournisseur du VPS, localisation, dimensionnement, coût | 09 |
+| 40 | Stockage des sauvegardes : fournisseur, localisation, coût | 09 |
+| 41 | Frais Stripe pour une société bulgare, coût de Stripe Tax | 09 |
+| 42 | Résolu : sortie `standalone`, image construite et testée le 2026-12-08 | 09 |
+| 43 | Seuils de limitation de fréquence et de détection d'aspiration | 13 |
+| 44 | Durée de la session candidat et de la session admin, durée du lien magique | 13 |
+| 45 | Polices provisoires en place (Fredoka, Nunito Sans) : à confirmer | 18 |
+| 46 | Mascotte et pictogrammes : première version dessinée en SVG dans le code, à juger. Logo à créer | 18 |
+| 47 | Traduction de l'interface dans les neuf langues hors anglais et français | 07 |
+| 48 | Sauvegardes chiffrées externes et durcissement du VPS : à mettre en place | 09, 13 |
+| 49 | Récapitulatif partageable et export des données personnelles : pas encore développés | 03, 08 |
+| 50 | Alerte e-mail à chaque connexion admin : pas encore développée (la connexion est journalisée) | 13 |
