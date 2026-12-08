@@ -2,9 +2,9 @@
 
 import { useActionState } from "react";
 import { deleteAccountAction, updateAccountAction, type FormState } from "@/app/actions";
-import { locales, localeNames } from "@/lib/i18n/config";
+import { locales, localeNames, translatedLocales } from "@/lib/i18n/config";
 
-export function PreferencesForm({ lang, units, labels }: { lang: string; units: string; labels: { language: string; units: string; metric: string; imperial: string; save: string; error: string } }) {
+export function PreferencesForm({ lang, units, labels }: { lang: string; units: string; labels: { language: string; soon: string; units: string; metric: string; imperial: string; save: string; error: string } }) {
   const [state, action, pending] = useActionState<FormState, FormData>(updateAccountAction, null);
   return (
     <form action={action} className="stack">
@@ -12,7 +12,10 @@ export function PreferencesForm({ lang, units, labels }: { lang: string; units: 
       <div>
         <label className="label" htmlFor="locale">{labels.language}</label>
         <select className="field" id="locale" name="locale" defaultValue={lang}>
-          {locales.map((l) => (<option key={l} value={l}>{localeNames[l]}</option>))}
+          {locales.map((l) => {
+            const ready = translatedLocales.includes(l);
+            return (<option key={l} value={l} disabled={!ready && l !== lang}>{localeNames[l]}{ready ? "" : ` (${labels.soon})`}</option>);
+          })}
         </select>
       </div>
       <div>

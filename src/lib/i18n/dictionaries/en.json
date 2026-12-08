@@ -11,7 +11,8 @@
     "login": "Log in",
     "logout": "Log out",
     "start": "Start free",
-    "language": "Language"
+    "language": "Language",
+    "soon": "soon"
   },
   "home": {
     "title": "Pass your dive pro theory exam. No narcosis required.",
@@ -26,7 +27,7 @@
     "p3d": "Scores by domain, session history and a readiness gauge built on your mock exams.",
     "how": "How it works",
     "s1": "Choose your agency and level",
-    "s2": "Train in sessions of 10, 20 or 30 questions",
+    "s2": "Train in sessions of 20 or 30 questions",
     "s3": "Sit a timed mock exam",
     "s4": "Fix your weak spots and go again"
   },
@@ -65,7 +66,7 @@
     "readyNone": "Sit a mock exam to see your readiness.",
     "readyHint": "Average of your last three mock exams, compared with the pass mark.",
     "practice": "Practice session",
-    "practiceHint": "10, 20 or 30 questions, corrected one by one.",
+    "practiceHint": "20 or 30 questions, corrected one by one.",
     "exam": "Mock exam",
     "examHint": "Timed, corrected at the end.",
     "mistakes": "Review my mistakes",
@@ -75,7 +76,7 @@
     "recent": "Recent sessions",
     "empty": "Nothing here yet. Your first session is one tap away.",
     "freeLeft": "Free questions left",
-    "accessUntil": "Full access until",
+    "accessUntil": "{tier} access until",
     "noAccess": "Free account",
     "upgrade": "Get full access",
     "chooseLevel": "Choose your agency and level to begin.",
@@ -175,7 +176,7 @@
     "waiver": "I ask for immediate access and I understand that I lose my right of withdrawal once access starts. No refunds.",
     "waiverTerms": "I accept the terms.",
     "waiverRequired": "Please tick the box to continue.",
-    "current": "Your access runs until",
+    "current": "Your {tier} access runs until",
     "needLogin": "Log in to buy",
     "notConfigured": "Payments are not configured yet.",
     "fake": "Test mode: payment is simulated."
@@ -199,7 +200,7 @@
     "level": "Agency and level",
     "access": "Access",
     "none": "Free account",
-    "until": "Full access until",
+    "until": "{tier} access until",
     "exportTitle": "My data",
     "exportHint": "Download a copy of your data: account, purchases, sessions and reports.",
     "exportCta": "Download my data",

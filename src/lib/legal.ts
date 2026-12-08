@@ -110,8 +110,8 @@ export function getLegal(doc: LegalDoc, lang: string): LegalPage {
           h: fr ? "Tes droits" : "Your rights",
           p: [
             fr
-              ? `Tu peux supprimer ton compte depuis la page Compte. Pour accéder à tes données, les corriger, en obtenir une copie ou t'opposer à un traitement, écris à ${email}. Tu peux aussi saisir l'autorité bulgare de protection des données ou celle de ton pays.`
-              : `You can delete your account from the Account page. To access, correct or get a copy of your data, or to object to processing, write to ${email}. You may also complain to the Bulgarian data protection authority or the one in your country.`,
+              ? `Tu peux télécharger une copie de tes données et supprimer ton compte depuis la page Compte. Pour corriger tes données ou t'opposer à un traitement, écris à ${email}. Tu peux aussi saisir l'autorité bulgare de protection des données ou celle de ton pays.`
+              : `You can download a copy of your data and delete your account from the Account page. To correct your data or to object to processing, write to ${email}. You may also complain to the Bulgarian data protection authority or the one in your country.`,
           ],
         },
       ],

@@ -11,7 +11,8 @@
     "login": "Connexion",
     "logout": "Déconnexion",
     "start": "Commencer gratuitement",
-    "language": "Langue"
+    "language": "Langue",
+    "soon": "bientôt"
   },
   "home": {
     "title": "Réussis ta théorie de plongeur pro. Sans narcose.",
@@ -26,7 +27,7 @@
     "p3d": "Scores par domaine, historique des séances et jauge de préparation calculée sur tes examens blancs.",
     "how": "Comment ça marche",
     "s1": "Choisis ta fédération et ton niveau",
-    "s2": "Entraîne-toi par séances de 10, 20 ou 30 questions",
+    "s2": "Entraîne-toi par séances de 20 ou 30 questions",
     "s3": "Passe un examen blanc chronométré",
     "s4": "Corrige tes points faibles et recommence"
   },
@@ -65,7 +66,7 @@
     "readyNone": "Passe un examen blanc pour voir ton niveau de préparation.",
     "readyHint": "Moyenne de tes trois derniers examens blancs, comparée au seuil de réussite.",
     "practice": "Séance d'entraînement",
-    "practiceHint": "10, 20 ou 30 questions, corrigées une par une.",
+    "practiceHint": "20 ou 30 questions, corrigées une par une.",
     "exam": "Examen blanc",
     "examHint": "Chronométré, corrigé à la fin.",
     "mistakes": "Revoir mes erreurs",
@@ -75,7 +76,7 @@
     "recent": "Séances récentes",
     "empty": "Rien ici pour l'instant. Ta première séance est à un clic.",
     "freeLeft": "Questions gratuites restantes",
-    "accessUntil": "Accès complet jusqu'au",
+    "accessUntil": "Accès {tier} jusqu'au",
     "noAccess": "Compte gratuit",
     "upgrade": "Passer à l'accès complet",
     "chooseLevel": "Choisis ta fédération et ton niveau pour commencer.",
@@ -175,7 +176,7 @@
     "waiver": "Je demande l'accès immédiat et je comprends que je perds mon droit de rétractation dès le début de l'accès. Pas de remboursement.",
     "waiverTerms": "J'accepte les conditions générales.",
     "waiverRequired": "Coche la case pour continuer.",
-    "current": "Ton accès court jusqu'au",
+    "current": "Ton accès {tier} court jusqu'au",
     "needLogin": "Connecte-toi pour acheter",
     "notConfigured": "Le paiement n'est pas encore configuré.",
     "fake": "Mode test : le paiement est simulé."
@@ -199,7 +200,7 @@
     "level": "Fédération et niveau",
     "access": "Accès",
     "none": "Compte gratuit",
-    "until": "Accès complet jusqu'au",
+    "until": "Accès {tier} jusqu'au",
     "exportTitle": "Mes données",
     "exportHint": "Télécharge une copie de tes données : compte, achats, séances et signalements.",
     "exportCta": "Télécharger mes données",

@@ -52,7 +52,7 @@ export default async function LangLayout({ children, params }: { children: React
                 <Link className="btn btn-light btn-sm" href={`/${lang}/login`}>{t.nav.login}</Link>
               </>
             )}
-            <LangSwitcher current={lang} label={t.nav.language} />
+            <LangSwitcher current={lang} label={t.nav.language} soon={t.nav.soon} />
           </nav>
         </header>
         <main className="flex-1 pb-16">{children}</main>

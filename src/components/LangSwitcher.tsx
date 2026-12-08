@@ -1,9 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { locales, localeNames, type Locale } from "@/lib/i18n/config";
+import { locales, localeNames, translatedLocales, type Locale } from "@/lib/i18n/config";
 
-export function LangSwitcher({ current, label }: { current: Locale; label: string }) {
+export function LangSwitcher({ current, label, soon }: { current: Locale; label: string; soon: string }) {
   const pathname = usePathname() || `/${current}`;
   const rest = pathname.split("/").slice(2).join("/");
   return (
@@ -15,10 +15,15 @@ export function LangSwitcher({ current, label }: { current: Locale; label: strin
         </svg>
         <span className="uppercase">{current}</span>
       </summary>
-      <ul className="absolute end-0 z-20 mt-2 w-44 card card-flat p-2 text-base">
+      <ul className="absolute end-0 z-20 mt-2 w-56 card card-flat p-2 text-base">
         {locales.map((l) => (
           <li key={l}>
-            {/* Lien plein : la langue fait partie de l'URL, la page est rechargée dans la nouvelle langue. */}
+            {!translatedLocales.includes(l) ? (
+              // Langue pas encore traduite : affichée, mais non sélectionnable.
+              <span lang={l} aria-disabled="true" className="block px-3 py-1.5 opacity-60">
+                {localeNames[l]} <span lang={current} className="text-sm">({soon})</span>
+              </span>
+            ) : (
             <a
               href={`/${l}${rest ? `/${rest}` : ""}`}
               lang={l}
@@ -26,6 +31,7 @@ export function LangSwitcher({ current, label }: { current: Locale; label: strin
             >
               {localeNames[l]}
             </a>
+            )}
           </li>
         ))}
       </ul>

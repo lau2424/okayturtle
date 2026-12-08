@@ -24,7 +24,7 @@ export default async function PricingPage({ params, searchParams }: LangParams &
       <div className="stack max-w-2xl">
         <h1>{t.pricing.title}</h1>
         <p className="text-xl">{t.pricing.subtitle}</p>
-        {access?.endsAt && <p className="tag tag-orange">{t.pricing.current} {formatDate(access.endsAt, lang)}</p>}
+        {access?.tier && access.endsAt && <p className="tag tag-orange">{t.pricing.current.replace("{tier}", access.tier === "instructor" ? t.pricing.instructor : t.pricing.dm)} {formatDate(access.endsAt, lang)}</p>}
         {e === "quota" && <p className="notice notice-warn" role="alert">{t.session.quotaReached}</p>}
         {mode === "fake" && <p className="notice notice-warn">{t.pricing.fake}</p>}
         {mode === "off" && <p className="notice">{t.pricing.notConfigured}</p>}

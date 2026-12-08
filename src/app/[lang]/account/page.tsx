@@ -29,12 +29,12 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
         </p>
         <p>
           <span className="label">{t.account.access}</span>
-          {access.endsAt ? `${t.account.until} ${formatDate(access.endsAt, lang)}` : t.account.none}{" "}
+          {access.tier && access.endsAt ? `${t.account.until.replace("{tier}", access.tier === "instructor" ? t.pricing.instructor : t.pricing.dm)} ${formatDate(access.endsAt, lang)}` : t.account.none}{" "}
           <Link className="link" href={`/${lang}/pricing`}>{t.nav.pricing}</Link>
         </p>
       </div>
       <div className="card card-sky">
-        <PreferencesForm lang={lang} units={user.units} labels={{ language: t.account.language, units: t.account.units, metric: t.account.metric, imperial: t.account.imperial, save: t.account.save, error: t.errors.generic }} />
+        <PreferencesForm lang={lang} units={user.units} labels={{ language: t.account.language, soon: t.nav.soon, units: t.account.units, metric: t.account.metric, imperial: t.account.imperial, save: t.account.save, error: t.errors.generic }} />
       </div>
       <div className="card stack">
         <h2 className="text-2xl">{t.profile.title}</h2>

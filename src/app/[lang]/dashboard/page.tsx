@@ -25,6 +25,10 @@ export default async function Dashboard({ params }: LangParams) {
   const full = covers(access, level.tier);
   const remaining = full ? null : await freeRemaining(user.id);
   const domains = t.domains as Record<string, string>;
+  // Le palier est nommé : un accès Divemaster ne couvre pas un niveau moniteur.
+  const accessLabel = access.tier && access.endsAt
+    ? `${t.dash.accessUntil.replace("{tier}", access.tier === "instructor" ? t.pricing.instructor : t.pricing.dm)} ${formatDate(access.endsAt, lang)}`
+    : null;
 
   return (
     <section className="shell stack-lg pt-2">
@@ -38,10 +42,11 @@ export default async function Dashboard({ params }: LangParams) {
           </p>
         </div>
         <div className="text-end">
-          {full && access.endsAt ? (
-            <p className="tag tag-orange">{t.dash.accessUntil} {formatDate(access.endsAt, lang)}</p>
+          {full && accessLabel ? (
+            <p className="tag tag-orange">{accessLabel}</p>
           ) : (
             <div className="stack">
+              {accessLabel && <p className="tag tag-orange">{accessLabel}</p>}
               <p className="tag tag-peach">{t.dash.freeLeft} : {remaining}</p>
               <p><Link className="btn btn-primary btn-sm" href={`/${lang}/pricing`}>{t.dash.upgrade}</Link></p>
             </div>
