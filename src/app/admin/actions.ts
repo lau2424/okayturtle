@@ -1,0 +1,103 @@
+"use server";
+
+// Actions d'administration. Le rôle est vérifié dans chaque fonction de la couche de données
+// (requireAdmin), et une seconde fois ici avant toute lecture du formulaire.
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/dal/auth";
+import { grantAccess, resolveReport, saveFormat, saveQuestionText, setQuestionStatus, setUserBlocked } from "@/lib/dal/admin";
+
+const id = z.string().regex(/^[A-Za-z0-9_-]{16,32}$/);
+
+function back(formData: FormData, fallback: string): never {
+  const to = String(formData.get("back") ?? "");
+  redirect(to.startsWith("/admin") && !to.includes("//") ? to : fallback);
+}
+
+export async function resolveReportAction(formData: FormData) {
+  await requireAdmin();
+  const input = z.object({ report: id, decision: z.enum(["accepted", "rejected"]) }).safeParse({
+    report: formData.get("report"), decision: formData.get("decision"),
+  });
+  if (input.success) await resolveReport(input.data.report, input.data.decision);
+  back(formData, "/admin");
+}
+
+export async function questionStatusAction(formData: FormData) {
+  await requireAdmin();
+  const input = z.object({ question: id, status: z.enum(["draft", "reviewed", "validated", "retired"]) }).safeParse({
+    question: formData.get("question"), status: formData.get("status"),
+  });
+  if (input.success) await setQuestionStatus(input.data.question, input.data.status);
+  back(formData, "/admin/questions");
+}
+
+export async function saveTextAction(formData: FormData) {
+  await requireAdmin();
+  const choices = formData.getAll("choiceId").map((cid, i) => ({ publicId: String(cid), text: String(formData.getAll("choiceText")[i] ?? "") }));
+  const input = z
+    .object({
+      question: id,
+      units: z.enum(["any", "metric", "imperial"]),
+      locale: z.string().regex(/^[a-z]{2}$/),
+      stem: z.string().min(1).max(2000),
+      explanation: z.string().min(1).max(4000),
+      choices: z.array(z.object({ publicId: id, text: z.string().min(1).max(600) })).min(2).max(6),
+    })
+    .safeParse({
+      question: formData.get("question"), units: formData.get("units"), locale: formData.get("locale"),
+      stem: formData.get("stem"), explanation: formData.get("explanation"), choices,
+    });
+  if (input.success) {
+    await saveQuestionText({
+      questionPublicId: input.data.question, units: input.data.units, locale: input.data.locale,
+      stem: input.data.stem, explanation: input.data.explanation, choices: input.data.choices,
+    });
+  }
+  back(formData, "/admin/questions");
+}
+
+export async function saveFormatAction(formData: FormData) {
+  await requireAdmin();
+  const counts: Record<string, number> = {};
+  for (const [key, value] of formData.entries()) {
+    if (key.startsWith("count_")) {
+      const n = Number(value);
+      if (Number.isInteger(n) && n >= 0 && n <= 500) counts[key.slice(6)] = n;
+    }
+  }
+  const input = z
+    .object({
+      level: id,
+      levelName: z.string().min(1).max(120),
+      durationMinutes: z.coerce.number().int().min(1).max(600),
+      passPercent: z.coerce.number().int().min(1).max(100),
+      source: z.string().max(500),
+    })
+    .safeParse({
+      level: formData.get("level"), levelName: formData.get("levelName"), durationMinutes: formData.get("durationMinutes"),
+      passPercent: formData.get("passPercent"), source: String(formData.get("source") ?? ""),
+    });
+  if (input.success) {
+    await saveFormat({
+      levelPublicId: input.data.level, levelName: input.data.levelName, durationMinutes: input.data.durationMinutes,
+      passPercent: input.data.passPercent, source: input.data.source, isDemo: formData.get("isDemo") === "on", counts,
+    });
+  }
+  back(formData, "/admin/formats");
+}
+
+export async function blockUserAction(formData: FormData) {
+  await requireAdmin();
+  const user = id.safeParse(formData.get("user"));
+  if (user.success) await setUserBlocked(user.data, formData.get("blocked") === "1");
+  back(formData, "/admin/users");
+}
+
+export async function grantAccessAction(formData: FormData) {
+  await requireAdmin();
+  const input = z.object({ user: id, tier: z.enum(["divemaster", "instructor"]) }).safeParse({ user: formData.get("user"), tier: formData.get("tier") });
+  if (input.success) await grantAccess(input.data.user, input.data.tier);
+  back(formData, "/admin/users");
+}
