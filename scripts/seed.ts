@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import * as schema from "../src/lib/db/schema";
 import { mockQuestions } from "./mock-questions";
 import { FEDERATIONS, ensureReference, pid } from "./reference-data";
+import { addDemoStandards } from "./demo-standards";
 
 if (process.env.NODE_ENV === "production") throw new Error("Seed de démonstration interdit en production");
 
@@ -86,7 +87,9 @@ async function main() {
     count++;
   }
 
-  console.log(`Seed terminé : ${FEDERATIONS.length} fédérations, ${levelIds.length} niveaux, ${count} questions de démonstration.`);
+  const standards = await addDemoStandards(db, domainIds, levels);
+
+  console.log(`Seed terminé : ${FEDERATIONS.length} fédérations, ${levelIds.length} niveaux, ${count} questions de démonstration, ${standards} questions de standards factices.`);
   await client.end();
 }
 

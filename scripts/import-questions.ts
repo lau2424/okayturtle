@@ -21,7 +21,7 @@ const text = z.object({
 });
 const variant = z.object({
   units: z.enum(["any", "metric", "imperial"]),
-  texts: z.record(z.enum(locales), text).refine((t) => "en" in t, "le texte anglais est obligatoire"),
+  texts: z.partialRecord(z.enum(locales), text).refine((t) => "en" in t, "le texte anglais est obligatoire"),
 });
 const question = z.object({
   key: z.string().regex(/^[a-z0-9][a-z0-9._-]{2,80}$/),
@@ -32,12 +32,17 @@ const question = z.object({
   source: z.string().trim().min(3).max(300),
   tiers: z.array(z.enum(TIERS)).min(1),
   federations: z.array(z.enum(FEDERATIONS.map((f) => f[0]) as [string, ...string[]])).min(1).optional(),
+  // Année ou référence de la révision du document de standards : sert à savoir quoi revoir à chaque mise à jour.
+  revision: z.string().trim().min(2).max(40).optional(),
   variants: z.array(variant).min(1).max(2),
 });
 type Question = z.infer<typeof question>;
 
 function businessErrors(q: Question): string[] {
   const errors: string[] = [];
+  // Tronc commun : la théorie sert à toutes les fédérations sauf mention contraire. Les standards sont toujours propres à une fédération.
+  if (q.domain === "standards" && !q.federations) errors.push("une question de standards doit nommer sa ou ses fédérations");
+  if (q.domain === "standards" && !q.revision) errors.push("une question de standards doit indiquer la révision du document (revision)");
   const units = q.variants.map((v) => v.units);
   if (new Set(units).size !== units.length) errors.push("deux variantes ont les mêmes unités");
   if (units.includes("any") && units.length > 1) errors.push("une variante « any » doit être seule");
@@ -100,7 +105,7 @@ async function main() {
           .insert(schema.questions)
           .values({
             publicId: pid(), domainId: domainIds.get(q.domain)!, difficulty: q.difficulty, safety: q.safety, isCalc: q.calc,
-            status: "draft", sourceRef: q.source, isMock: false, importKey: q.key,
+            status: "draft", sourceRef: q.revision ? `${q.source} · révision ${q.revision}` : q.source, isMock: false, importKey: q.key,
           })
           .returning();
         for (const v of q.variants) {

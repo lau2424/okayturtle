@@ -119,6 +119,14 @@ async function main() {
 
   // --- Signalements ---
   check("signalement accepté sur une question servie", (await createReport(alice, { questionPublicId: view.questionId, kind: "translation", comment: "test", proposedText: "<script>alert(1)</script>", locale: "fr" })) === "ok");
+  // Standards : PADI en a (démonstration), CMAS n'en a pas.
+  const std = await startPractice(bob, { size: 20, domainCode: null, mistakes: false, locale: "en", block: "standards" });
+  const stdRows = std.ok
+    ? await db.execute<{ code: string }>(sql`select distinct d.code from attempt_questions aq join attempts a on a.id = aq.attempt_id join questions q on q.id = aq.question_id join domains d on d.id = q.domain_id where a.public_id = ${std.publicId}`)
+    : [];
+  check("standards : la séance ne contient que des standards", std.ok && stdRows.length === 1 && stdRows[0].code === "standards");
+  const [cmas] = await db.execute<{ id: number }>(sql`select l.id from levels l join federations f on f.id = l.federation_id where f.code = 'cmas' and l.tier = 'divemaster' limit 1`);
+  check("standards à venir : séance refusée", !(await startPractice({ ...bob, levelId: Number(cmas.id) }, { size: 20, domainCode: null, mistakes: false, locale: "en", block: "standards" })).ok);
   const bobView = await startPractice(bob, { size: 20, domainCode: "physics", mistakes: false, locale: "en" });
   if (bobView.ok) {
     const bv = await getQuestionView(bob, bobView.publicId, null, "en");
@@ -170,7 +178,7 @@ async function main() {
   check("examen blanc créé", exam.ok);
   if (exam.ok) {
     const ev = await getQuestionView(alice, exam.publicId, 1, "fr");
-    check("examen : échéance fixée par le serveur", !!ev && "stem" in ev && ev.remainingSeconds !== null && ev.remainingSeconds > 0 && ev.remainingSeconds <= 15 * 60 && ev.total === 12, ev && "stem" in ev ? `total=${ev.total}` : "");
+    check("examen : échéance fixée par le serveur", !!ev && "stem" in ev && ev.remainingSeconds !== null && ev.remainingSeconds > 0 && ev.remainingSeconds <= 15 * 60 && ev.total === 14, ev && "stem" in ev ? `total=${ev.total}` : "");
     if (ev && "stem" in ev) {
       const ea = await submitAnswer(alice, { attemptPublicId: exam.publicId, position: 1, choicePublicId: ev.choices[0].id, locale: "fr" });
       check("examen : aucune correction renvoyée pendant l'épreuve", ea.ok && ea.correction === null);
