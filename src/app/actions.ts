@@ -87,17 +87,20 @@ export async function startPracticeAction(formData: FormData): Promise<void> {
       size: z.coerce.number().int().refine((n) => (SESSION_SIZES as readonly number[]).includes(n)),
       domain: z.string().regex(/^[a-z]{0,20}$/),
       mistakes: z.boolean(),
+      block: z.enum(["theory", "standards"]),
     })
     .safeParse({
       size: formData.get("size") ?? 20,
       domain: String(formData.get("domain") ?? ""),
       mistakes: formData.get("mistakes") === "1",
+      block: formData.get("block") ?? "theory",
     });
   if (!input.success) redirect(`/${locale}/practice?e=empty`);
   const result = await startPractice(user, {
     size: input.data.size,
     domainCode: input.data.domain || null,
     mistakes: input.data.mistakes,
+    block: input.data.block,
     locale,
   });
   if (!result.ok) redirect(result.reason === "no-level" ? `/${locale}/start` : `/${locale}/practice?e=${result.reason}`);

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { pageContext } from "@/lib/page";
 import { requireUser } from "@/lib/dal/auth";
-import { getLevelSummary, listDomainsForLevel } from "@/lib/dal/catalog";
+import { STANDARDS_DOMAIN, getLevelSummary, listDomainsForLevel } from "@/lib/dal/catalog";
 import { startPracticeAction } from "../../actions";
 import { IconArrow } from "@/components/icons";
 import { SESSION_SIZES } from "@/lib/config";
@@ -12,7 +12,9 @@ export default async function PracticePage({ params, searchParams }: { params: P
   const user = await requireUser(lang);
   const level = await getLevelSummary(user.levelId);
   if (!level) redirect(`/${lang}/start`);
-  const domainList = await listDomainsForLevel(level.levelId);
+  const allDomains = await listDomainsForLevel(level.levelId);
+  const domainList = allDomains.filter((d) => d.code !== STANDARDS_DOMAIN);
+  const standardsReady = allDomains.some((d) => d.code === STANDARDS_DOMAIN);
   const domains = t.domains as Record<string, string>;
   const { e } = await searchParams;
   const message = e === "quota" ? t.session.quotaReached : e === "limited" ? t.login.rateLimited : e ? t.session.noQuestions : null;
@@ -36,6 +38,27 @@ export default async function PracticePage({ params, searchParams }: { params: P
                 <span className="btn btn-light btn-block peer-checked:bg-navy peer-checked:text-white">{n}</span>
               </label>
             ))}
+          </div>
+        </fieldset>
+        <fieldset className="stack">
+          <legend className="label">{t.session.block}</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label>
+              <input className="peer sr-only" type="radio" name="block" value="theory" defaultChecked />
+              <span className="card card-flat block cursor-pointer peer-checked:bg-navy peer-checked:text-white peer-focus-visible:outline">
+                <span className="block font-bold">{t.session.theory}</span>
+                <span className="block text-sm">{t.session.theoryHint}</span>
+              </span>
+            </label>
+            {standardsReady && (
+              <label>
+                <input className="peer sr-only" type="radio" name="block" value="standards" />
+                <span className="card card-flat block cursor-pointer peer-checked:bg-navy peer-checked:text-white peer-focus-visible:outline">
+                  <span className="block font-bold">{t.session.standards} {level.federationName}</span>
+                  <span className="block text-sm">{t.session.standardsHint}</span>
+                </span>
+              </label>
+            )}
           </div>
         </fieldset>
         <div>

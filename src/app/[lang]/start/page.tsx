@@ -19,6 +19,7 @@ export default async function StartPage({ params }: LangParams) {
             <Link href={`/${lang}/start/${f.publicId}`} className="card card-flat flex flex-col gap-1 no-underline hover:bg-sky h-full">
               <span className="font-display text-2xl font-semibold">{f.name}</span>
               <span className="muted text-sm">{f.scope}</span>
+              {f.standardsReady && <span className="text-sm font-bold">{t.start.standardsReady}</span>}
               <IconArrow className="w-5 h-5 mt-auto self-end" />
             </Link>
           </li>

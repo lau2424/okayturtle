@@ -17,6 +17,7 @@ export default async function LevelsPage({ params }: { params: Promise<{ lang: s
       <div className="stack">
         <p><span className="tag tag-sky">{federation.name}</span></p>
         <h1>{t.start.levelTitle}</h1>
+        {federation.standardsReady && <p className="muted">{t.start.standardsReady}</p>}
       </div>
       <div className="grid gap-5 md:grid-cols-2">
         {federation.levels.map((level) => (

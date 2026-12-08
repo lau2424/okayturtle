@@ -45,7 +45,8 @@
     "noFormat": "Format d'examen pas encore disponible.",
     "choose": "Choisir",
     "back": "Retour",
-    "international": "Internationale"
+    "international": "Internationale",
+    "standardsReady": "Théorie et standards"
   },
   "login": {
     "title": "Connecte-toi ou crée ton compte",
@@ -86,8 +87,8 @@
   "session": {
     "newTitle": "Nouvelle séance d'entraînement",
     "size": "Nombre de questions",
-    "domain": "Domaine",
-    "allDomains": "Tous les domaines",
+    "domain": "Thème de théorie",
+    "allDomains": "Toute la théorie",
     "start": "Commencer",
     "question": "Question",
     "of": "sur",
@@ -100,7 +101,12 @@
     "quotaReached": "Tu as utilisé tes questions gratuites. Passe à l'accès complet pour continuer.",
     "noQuestions": "Aucune question disponible pour ce choix pour l'instant.",
     "fallbackEnglish": "Pas encore traduite. Affichée en anglais.",
-    "demoData": "Question de démonstration, pour test uniquement."
+    "demoData": "Question de démonstration, pour test uniquement.",
+    "block": "Que veux-tu réviser ?",
+    "theory": "Théorie",
+    "theoryHint": "Physique, physiologie, décompression, matériel… commune à toutes les fédérations.",
+    "standards": "Standards",
+    "standardsHint": "Les règles propres à ta fédération."
   },
   "exam": {
     "title": "Examen blanc",
@@ -169,7 +175,7 @@
     "extend": "Prolonger d'un mois",
     "extendFullPrice": "La prolongation est au même tarif pour l'instant.",
     "covered": "Ton accès moniteur inclut déjà le palier Divemaster.",
-    "f1": "Toute la banque de questions de ton palier",
+    "f1": "Toute la théorie de ton palier, et les standards des fédérations disponibles",
     "f2": "Examens blancs chronométrés",
     "f3": "Revue des erreurs et statistiques",
     "f4": "Français et anglais, métrique et impérial",

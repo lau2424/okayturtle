@@ -6,6 +6,22 @@ import type { CurrentUser } from "./auth";
 
 export type Tier = "divemaster" | "instructor";
 
+/** Seul thème propre à une fédération. Tous les autres forment la théorie commune. */
+export const STANDARDS_DOMAIN = "standards";
+
+/** Fédérations qui ont au moins une question de standards validée. */
+async function federationsWithStandards(): Promise<Set<number>> {
+  const rows = await db.execute<{ id: number }>(sql`
+    select distinct l.federation_id as id
+    from questions q
+    join domains d on d.id = q.domain_id and d.code = ${STANDARDS_DOMAIN}
+    join question_scopes s on s.question_id = q.id
+    join levels l on l.id = s.level_id
+    where q.status = 'validated' ${isProd ? sql`and q.is_mock = false` : sql``}
+  `);
+  return new Set(rows.map((r) => Number(r.id)));
+}
+
 export type FormatDTO = {
   durationMinutes: number;
   passPercent: number;
@@ -14,12 +30,16 @@ export type FormatDTO = {
 };
 
 export async function listFederations() {
-  const rows = await db
-    .select({ publicId: schema.federations.publicId, name: schema.federations.name, scope: schema.federations.scope })
-    .from(schema.federations)
-    .where(eq(schema.federations.active, true))
-    .orderBy(asc(schema.federations.id));
-  return rows;
+  const [rows, ready] = await Promise.all([
+    db
+      .select({ id: schema.federations.id, publicId: schema.federations.publicId, name: schema.federations.name, scope: schema.federations.scope })
+      .from(schema.federations)
+      .where(eq(schema.federations.active, true))
+      .orderBy(asc(schema.federations.id)),
+    federationsWithStandards(),
+  ]);
+  // L'identifiant interne ne sort pas d'ici.
+  return rows.map((r) => ({ publicId: r.publicId, name: r.name, scope: r.scope, standardsReady: ready.has(r.id) }));
 }
 
 async function formatForLevel(levelId: number): Promise<FormatDTO | null> {
@@ -58,7 +78,7 @@ export async function getFederationWithLevels(federationPublicId: string) {
       format: await formatForLevel(l.id),
     });
   }
-  return { name: fed.name, levels: out };
+  return { name: fed.name, standardsReady: (await federationsWithStandards()).has(fed.id), levels: out };
 }
 
 /** Enregistre le niveau choisi par l'utilisateur connecté. */

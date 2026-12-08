@@ -45,7 +45,8 @@
     "noFormat": "Exam format not available yet.",
     "choose": "Choose",
     "back": "Back",
-    "international": "International"
+    "international": "International",
+    "standardsReady": "Theory and standards"
   },
   "login": {
     "title": "Log in or create your account",
@@ -86,8 +87,8 @@
   "session": {
     "newTitle": "New practice session",
     "size": "Number of questions",
-    "domain": "Domain",
-    "allDomains": "All domains",
+    "domain": "Theory topic",
+    "allDomains": "All theory",
     "start": "Start",
     "question": "Question",
     "of": "of",
@@ -100,7 +101,12 @@
     "quotaReached": "You have used your free questions. Get full access to keep training.",
     "noQuestions": "No questions available for this choice yet.",
     "fallbackEnglish": "Not translated yet. Shown in English.",
-    "demoData": "Demo question, for testing only."
+    "demoData": "Demo question, for testing only.",
+    "block": "What do you want to revise?",
+    "theory": "Theory",
+    "theoryHint": "Physics, physiology, decompression, equipment… common to all agencies.",
+    "standards": "Standards",
+    "standardsHint": "The rules specific to your agency."
   },
   "exam": {
     "title": "Mock exam",
@@ -169,7 +175,7 @@
     "extend": "Extend by 1 month",
     "extendFullPrice": "Extensions are at the same price for now.",
     "covered": "Your Instructor access already includes the Divemaster tier.",
-    "f1": "Full question bank for your tier",
+    "f1": "All the theory for your tier, plus standards for available agencies",
     "f2": "Timed mock exams",
     "f3": "Mistake review and statistics",
     "f4": "English and French, metric and imperial",

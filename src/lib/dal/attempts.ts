@@ -8,7 +8,7 @@ import { audit } from "../audit";
 import { MAX_ATTEMPTS_PER_HOUR, MAX_QUESTIONS_PER_DAY, SESSION_SIZES, freeQuota, isProd } from "../config";
 import type { CurrentUser } from "./auth";
 import { covers, freeRemaining, getAccess } from "./access";
-import { getLevelSummary, type Tier } from "./catalog";
+import { STANDARDS_DOMAIN, getLevelSummary, type Tier } from "./catalog";
 import { percent } from "../scoring";
 
 export type AttemptKind = "practice" | "mistakes" | "exam";
@@ -29,10 +29,16 @@ async function pickQuestions(opts: {
   levelId: number;
   units: string;
   domainId?: number | null;
+  /** Domaine exclu du tirage : sert à garder les standards hors de la théorie commune. */
+  excludeDomainId?: number | null;
   limit: number;
   mistakesOnly?: boolean;
 }): Promise<Picked[]> {
-  const domainFilter = opts.domainId ? sql`and q.domain_id = ${opts.domainId}` : sql``;
+  const domainFilter = opts.domainId
+    ? sql`and q.domain_id = ${opts.domainId}`
+    : opts.excludeDomainId
+      ? sql`and q.domain_id <> ${opts.excludeDomainId}`
+      : sql``;
   // Les questions de démonstration ne sont jamais servies en production.
   const mockFilter = isProd ? sql`and q.is_mock = false` : sql``;
   const mistakesFilter = opts.mistakesOnly
@@ -104,13 +110,15 @@ async function creationAllowed(user: CurrentUser): Promise<boolean> {
   return true;
 }
 
+export type Block = "theory" | "standards";
+
 export type StartResult =
   | { ok: true; publicId: string }
   | { ok: false; reason: "no-level" | "quota" | "empty" | "limited" | "locked" | "unavailable" };
 
 export async function startPractice(
   user: CurrentUser,
-  input: { size: number; domainCode: string | null; mistakes: boolean; locale: string },
+  input: { size: number; domainCode: string | null; mistakes: boolean; locale: string; block?: Block },
 ): Promise<StartResult> {
   if (!(SESSION_SIZES as readonly number[]).includes(input.size)) return { ok: false, reason: "empty" };
   const level = await getLevelSummary(user.levelId);
@@ -125,11 +133,20 @@ export async function startPractice(
   }
   if (!(await creationAllowed(user))) return { ok: false, reason: "limited" };
 
+  // Deux blocs : la théorie commune (tous les thèmes sauf les standards) et les standards de la fédération.
+  // La revue des erreurs mélange les deux.
+  const [standards] = await db.select({ id: schema.domains.id }).from(schema.domains).where(eq(schema.domains.code, STANDARDS_DOMAIN)).limit(1);
   let domainId: number | null = null;
-  if (input.domainCode) {
+  let excludeDomainId: number | null = null;
+  if (input.block === "standards") {
+    if (!standards) return { ok: false, reason: "empty" };
+    domainId = standards.id;
+  } else if (input.domainCode) {
     const [d] = await db.select().from(schema.domains).where(eq(schema.domains.code, input.domainCode)).limit(1);
     if (!d) return { ok: false, reason: "empty" };
     domainId = d.id;
+  } else if (!input.mistakes) {
+    excludeDomainId = standards?.id ?? null;
   }
 
   const picked = await pickQuestions({
@@ -137,6 +154,7 @@ export async function startPractice(
     levelId: level.levelId,
     units: user.units,
     domainId,
+    excludeDomainId,
     limit,
     mistakesOnly: input.mistakes,
   });
