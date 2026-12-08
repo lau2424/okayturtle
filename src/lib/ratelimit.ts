@@ -19,7 +19,3 @@ export async function rateLimit(key: string, limit: number, windowSeconds: numbe
   `);
   return Number(rows[0]?.count ?? 1) <= limit;
 }
-
-export async function purgeRateLimits(): Promise<void> {
-  await db.execute(sql`delete from rate_limits where window_start < now() - interval '2 days'`);
-}

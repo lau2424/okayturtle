@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "../db";
+import { isProd } from "../config";
 import type { CurrentUser } from "./auth";
 
 export type Tier = "divemaster" | "instructor";
@@ -69,8 +70,13 @@ export async function setUserLevel(user: CurrentUser, levelPublicId: string): Pr
     .limit(1);
   if (!level) return false;
   const [fed] = await db.select().from(schema.federations).where(eq(schema.federations.id, level.federationId)).limit(1);
-  await db.update(schema.users).set({ levelId: level.id }).where(eq(schema.users.id, user.id));
-  void fed;
+  // Les unités suivent la fédération tant que l'utilisateur ne les a pas choisies lui-même.
+  const [row] = await db.select({ unitsSet: schema.users.unitsSet }).from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
+  const units = fed?.defaultUnits === "imperial" ? "imperial" : "metric";
+  await db
+    .update(schema.users)
+    .set(row?.unitsSet ? { levelId: level.id } : { levelId: level.id, units })
+    .where(eq(schema.users.id, user.id));
   return true;
 }
 
@@ -110,7 +116,7 @@ export async function listDomainsForLevel(levelId: number): Promise<{ code: stri
   const rows = await db.execute<{ code: string; count: number }>(sql`
     select d.code, count(distinct q.id)::int as count
     from domains d
-    join questions q on q.domain_id = d.id and q.status = 'validated'
+    join questions q on q.domain_id = d.id and q.status = 'validated' ${isProd ? sql`and q.is_mock = false` : sql``}
     join question_scopes s on s.question_id = q.id and s.level_id = ${levelId}
     group by d.code, d.position
     order by d.position

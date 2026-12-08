@@ -5,9 +5,10 @@ import { db, schema } from "../db";
 import { newPublicId } from "../ids";
 import { rateLimit } from "../ratelimit";
 import { audit } from "../audit";
+import { MAX_ATTEMPTS_PER_HOUR, MAX_QUESTIONS_PER_DAY, SESSION_SIZES, freeQuota, isProd } from "../config";
 import type { CurrentUser } from "./auth";
 import { covers, freeRemaining, getAccess } from "./access";
-import { getLevelSummary } from "./catalog";
+import { getLevelSummary, type Tier } from "./catalog";
 import { percent } from "../scoring";
 
 export type AttemptKind = "practice" | "mistakes" | "exam";
@@ -32,6 +33,8 @@ async function pickQuestions(opts: {
   mistakesOnly?: boolean;
 }): Promise<Picked[]> {
   const domainFilter = opts.domainId ? sql`and q.domain_id = ${opts.domainId}` : sql``;
+  // Les questions de démonstration ne sont jamais servies en production.
+  const mockFilter = isProd ? sql`and q.is_mock = false` : sql``;
   const mistakesFilter = opts.mistakesOnly
     ? sql`and (
         select aq.is_correct from attempt_questions aq
@@ -50,6 +53,7 @@ async function pickQuestions(opts: {
         select 1 from question_texts t
         where t.variant_id = v.id and t.locale = 'en' and t.status = 'published'
       )
+      ${mockFilter}
       ${domainFilter}
       ${mistakesFilter}
     order by (
@@ -79,11 +83,25 @@ async function insertAttemptQuestions(attemptId: number, picked: Picked[]): Prom
   );
 }
 
-/** Détection simple d'aspiration : trop de séances créées en une heure. */
+/**
+ * Protection de la banque : nombre de séances par heure et de questions servies par jour.
+ * Un dépassement est refusé et inscrit au journal.
+ */
 async function creationAllowed(user: CurrentUser): Promise<boolean> {
-  const ok = await rateLimit(`attempt:create:${user.id}`, 30, 3600);
-  if (!ok) await audit(user.id, "scrape.suspect", "trop de séances créées en une heure");
-  return ok;
+  if (!(await rateLimit(`attempt:create:${user.id}`, MAX_ATTEMPTS_PER_HOUR, 3600))) {
+    await audit(user.id, "scrape.suspect", "trop de séances créées en une heure");
+    return false;
+  }
+  const [served] = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from attempt_questions aq
+    join attempts a on a.id = aq.attempt_id
+    where a.user_id = ${user.id} and a.started_at > now() - interval '24 hours'
+  `);
+  if (Number(served?.n ?? 0) >= MAX_QUESTIONS_PER_DAY) {
+    await audit(user.id, "scrape.suspect", "plafond quotidien de questions atteint");
+    return false;
+  }
+  return true;
 }
 
 export type StartResult =
@@ -94,9 +112,9 @@ export async function startPractice(
   user: CurrentUser,
   input: { size: number; domainCode: string | null; mistakes: boolean; locale: string },
 ): Promise<StartResult> {
+  if (!(SESSION_SIZES as readonly number[]).includes(input.size)) return { ok: false, reason: "empty" };
   const level = await getLevelSummary(user.levelId);
   if (!level) return { ok: false, reason: "no-level" };
-  if (!(await creationAllowed(user))) return { ok: false, reason: "limited" };
 
   const access = await getAccess(user.id);
   let limit = input.size;
@@ -105,6 +123,7 @@ export async function startPractice(
     if (remaining <= 0) return { ok: false, reason: "quota" };
     limit = Math.min(limit, remaining);
   }
+  if (!(await creationAllowed(user))) return { ok: false, reason: "limited" };
 
   let domainId: number | null = null;
   if (input.domainCode) {
@@ -145,15 +164,17 @@ export async function startExam(user: CurrentUser, locale: string): Promise<Star
   if (!level) return { ok: false, reason: "no-level" };
   const access = await getAccess(user.id);
   if (!covers(access, level.tier)) return { ok: false, reason: "locked" };
-  if (!(await creationAllowed(user))) return { ok: false, reason: "limited" };
 
   const [format] = await db.select().from(schema.examFormats).where(eq(schema.examFormats.levelId, level.levelId)).limit(1);
   if (!format) return { ok: false, reason: "unavailable" };
+  // Un format de démonstration ne sert jamais d'examen blanc en production.
+  if (isProd && format.isDemo) return { ok: false, reason: "unavailable" };
   const parts = await db
     .select()
     .from(schema.examFormatDomains)
     .where(eq(schema.examFormatDomains.formatId, format.id));
   if (parts.length === 0) return { ok: false, reason: "unavailable" };
+  if (!(await creationAllowed(user))) return { ok: false, reason: "limited" };
 
   let picked: Picked[] = [];
   for (const part of parts) {
@@ -212,6 +233,11 @@ async function finalize(attemptId: number): Promise<void> {
           select count(*) from attempt_questions aq
           join questions q on q.id = aq.question_id
           where aq.attempt_id = a.id and aq.is_correct = true and q.status <> 'retired'
+        ),
+        size = (
+          select count(*) from attempt_questions aq
+          join questions q on q.id = aq.question_id
+          where aq.attempt_id = a.id and q.status <> 'retired'
         )
     where a.id = ${attemptId} and a.finished_at is null
   `);
@@ -226,52 +252,84 @@ async function closeIfExpired(attempt: typeof schema.attempts.$inferSelect) {
   return false;
 }
 
+/** Questions d'une tentative, sans celles qui ont été retirées depuis. */
+async function activeRows(attemptId: number) {
+  const rows = await db
+    .select({ aq: schema.attemptQuestions, status: schema.questions.status })
+    .from(schema.attemptQuestions)
+    .innerJoin(schema.questions, eq(schema.questions.id, schema.attemptQuestions.questionId))
+    .where(eq(schema.attemptQuestions.attemptId, attemptId))
+    .orderBy(asc(schema.attemptQuestions.position));
+  return rows.filter((r) => r.status !== "retired").map((r) => r.aq);
+}
+
 type Texts = {
   stem: string;
   explanation: string;
   usedLocale: string;
   choices: Map<number, string>;
 };
+type ChoiceInfo = Map<number, { publicId: string; correct: boolean }>;
 
-async function loadTexts(variantId: number, locale: string): Promise<Texts | null> {
-  const rows = await db
+/** Charge en deux requêtes les textes et les propositions de plusieurs variantes. */
+async function loadMany(variantIds: number[], locale: string): Promise<{ texts: Map<number, Texts>; choices: Map<number, ChoiceInfo> }> {
+  const texts = new Map<number, Texts>();
+  const choices = new Map<number, ChoiceInfo>();
+  if (variantIds.length === 0) return { texts, choices };
+
+  const textRows = await db
     .select()
     .from(schema.questionTexts)
     .where(
       and(
-        eq(schema.questionTexts.variantId, variantId),
+        inArray(schema.questionTexts.variantId, variantIds),
         inArray(schema.questionTexts.locale, [locale, "en"]),
         eq(schema.questionTexts.status, "published"),
       ),
     );
-  const text = rows.find((r) => r.locale === locale) ?? rows.find((r) => r.locale === "en");
-  if (!text) return null;
+  for (const id of variantIds) {
+    const mine = textRows.filter((r) => r.variantId === id);
+    const text = mine.find((r) => r.locale === locale) ?? mine.find((r) => r.locale === "en");
+    if (text) texts.set(id, { stem: text.stem, explanation: text.explanation, usedLocale: text.locale, choices: new Map() });
+  }
+
   const choiceRows = await db
-    .select({ id: schema.choices.id, locale: schema.choiceTexts.locale, text: schema.choiceTexts.text })
+    .select({
+      id: schema.choices.id,
+      variantId: schema.choices.variantId,
+      publicId: schema.choices.publicId,
+      correct: schema.choices.correct,
+      locale: schema.choiceTexts.locale,
+      text: schema.choiceTexts.text,
+    })
     .from(schema.choices)
     .innerJoin(schema.choiceTexts, eq(schema.choiceTexts.choiceId, schema.choices.id))
-    .where(and(eq(schema.choices.variantId, variantId), inArray(schema.choiceTexts.locale, [text.locale, "en"])));
-  const choices = new Map<number, string>();
-  for (const r of choiceRows) if (r.locale === "en") choices.set(r.id, r.text);
-  for (const r of choiceRows) if (r.locale === text.locale) choices.set(r.id, r.text);
-  return { stem: text.stem, explanation: text.explanation, usedLocale: text.locale, choices };
-}
-
-async function choicePublicIds(variantId: number): Promise<Map<number, { publicId: string; correct: boolean }>> {
-  const rows = await db
-    .select({ id: schema.choices.id, publicId: schema.choices.publicId, correct: schema.choices.correct })
-    .from(schema.choices)
-    .where(eq(schema.choices.variantId, variantId));
-  return new Map(rows.map((r) => [r.id, { publicId: r.publicId, correct: r.correct }]));
+    .where(and(inArray(schema.choices.variantId, variantIds), inArray(schema.choiceTexts.locale, [locale, "en"])));
+  for (const r of choiceRows) {
+    if (!choices.has(r.variantId)) choices.set(r.variantId, new Map());
+    choices.get(r.variantId)!.set(r.id, { publicId: r.publicId, correct: r.correct });
+  }
+  // L'anglais d'abord, puis la langue réellement servie par-dessus.
+  for (const pass of ["en", "used"] as const) {
+    for (const r of choiceRows) {
+      const t = texts.get(r.variantId);
+      if (!t) continue;
+      if (pass === "en" ? r.locale === "en" : r.locale === t.usedLocale) t.choices.set(r.id, r.text);
+    }
+  }
+  return { texts, choices };
 }
 
 export type QuestionView = {
   attemptId: string;
   kind: AttemptKind;
-  position: number;
+  position: number; // identifiant de la question dans la tentative, utilisé pour répondre
+  number: number; // rang affiché, sans les questions retirées
   total: number;
-  finished: boolean;
-  deadlineAt: string | null;
+  prevPosition: number | null;
+  nextPosition: number | null;
+  // Temps restant calculé par le serveur : l'horloge de l'appareil n'intervient pas.
+  remainingSeconds: number | null;
   questionId: string;
   isMock: boolean;
   stem: string;
@@ -297,65 +355,56 @@ export async function getQuestionView(
   if (!attempt) return null;
   if (attempt.finishedAt || (await closeIfExpired(attempt))) return { finished: true };
 
-  const rows = await db
-    .select()
-    .from(schema.attemptQuestions)
-    .where(eq(schema.attemptQuestions.attemptId, attempt.id))
-    .orderBy(asc(schema.attemptQuestions.position));
-  if (rows.length === 0) return null;
+  const rows = await activeRows(attempt.id);
+  if (rows.length === 0) {
+    await finalize(attempt.id);
+    return { finished: true };
+  }
   const answeredCount = rows.filter((r) => r.answerChoiceId !== null).length;
+  const firstOpen = rows.find((r) => r.answerChoiceId === null);
 
   let row;
   if (attempt.kind === "exam") {
-    const wanted = position ?? (rows.find((r) => r.answerChoiceId === null)?.position ?? 1);
-    row = rows.find((r) => r.position === wanted) ?? rows[0];
+    row = (position ? rows.find((r) => r.position === position) : undefined) ?? firstOpen ?? rows[0];
   } else {
-    // Entraînement : la position demandée n'est honorée que pour une question déjà corrigée,
-    // sinon on sert la première question sans réponse.
-    const firstOpen = rows.find((r) => r.answerChoiceId === null);
-    const asked = position ? rows.find((r) => r.position === position) : undefined;
-    row = asked && asked.answerChoiceId !== null ? asked : (firstOpen ?? rows[rows.length - 1]);
+    // Entraînement : toutes les questions ont une réponse (cas d'une question retirée en route) : on clôt.
+    if (!firstOpen) {
+      await finalize(attempt.id);
+      return { finished: true };
+    }
+    row = firstOpen;
   }
 
   const [question] = await db.select().from(schema.questions).where(eq(schema.questions.id, row.questionId)).limit(1);
-  const texts = await loadTexts(row.variantId, locale);
-  if (!question || !texts) return null;
-  const ids = await choicePublicIds(row.variantId);
+  const { texts: textMap, choices: choiceMap } = await loadMany([row.variantId], locale);
+  const texts = textMap.get(row.variantId);
+  const ids = choiceMap.get(row.variantId);
+  if (!question || !texts || !ids) return null;
 
-  const toChoices = (map: Map<number, string>) =>
-    row.choiceOrder.map((id) => ({ id: ids.get(id)?.publicId ?? "", text: map.get(id) ?? "" }));
-
-  let correction: QuestionView["correction"] = null;
-  if (attempt.kind !== "exam" && row.answerChoiceId !== null) {
-    const correctEntry = [...ids.entries()].find(([, v]) => v.correct);
-    correction = {
-      correct: row.isCorrect === true,
-      correctId: correctEntry?.[1].publicId ?? "",
-      explanation: texts.explanation,
-    };
-  }
-
+  const index = rows.findIndex((r) => r.id === row.id);
   return {
     attemptId: attempt.publicId,
     kind: attempt.kind as AttemptKind,
     position: row.position,
+    number: index + 1,
     total: rows.length,
-    finished: false,
-    deadlineAt: attempt.deadlineAt ? attempt.deadlineAt.toISOString() : null,
+    prevPosition: index > 0 ? rows[index - 1].position : null,
+    nextPosition: index < rows.length - 1 ? rows[index + 1].position : null,
+    remainingSeconds: attempt.deadlineAt ? Math.max(0, Math.ceil((attempt.deadlineAt.getTime() - Date.now()) / 1000)) : null,
     questionId: question.publicId,
     isMock: question.isMock,
     stem: texts.stem,
-    choices: toChoices(texts.choices),
+    choices: row.choiceOrder.map((id) => ({ id: ids.get(id)?.publicId ?? "", text: texts.choices.get(id) ?? "" })),
     translationState: locale === "en" ? "reference" : texts.usedLocale === locale ? "machine" : "fallback",
     selectedId: row.answerChoiceId ? (ids.get(row.answerChoiceId)?.publicId ?? null) : null,
     answeredCount,
-    correction,
+    correction: null,
   };
 }
 
 export type AnswerResult =
   | { ok: true; done: boolean; correction: { correct: boolean; correctId: string; explanation: string } | null }
-  | { ok: false; reason: "not-found" | "closed" | "invalid" | "limited" };
+  | { ok: false; reason: "not-found" | "closed" | "invalid" | "limited" | "quota" };
 
 /** Enregistre une réponse. La correction n'est renvoyée qu'en entraînement, après enregistrement. */
 export async function submitAnswer(
@@ -368,16 +417,19 @@ export async function submitAnswer(
   if (attempt.finishedAt || (await closeIfExpired(attempt))) return { ok: false, reason: "closed" };
 
   const [row] = await db
-    .select()
+    .select({ aq: schema.attemptQuestions, status: schema.questions.status })
     .from(schema.attemptQuestions)
+    .innerJoin(schema.questions, eq(schema.questions.id, schema.attemptQuestions.questionId))
     .where(and(eq(schema.attemptQuestions.attemptId, attempt.id), eq(schema.attemptQuestions.position, input.position)))
     .limit(1);
-  if (!row) return { ok: false, reason: "invalid" };
+  // Une question retirée n'accepte plus de réponse.
+  if (!row || row.status === "retired") return { ok: false, reason: "invalid" };
+  const aq = row.aq;
 
   const [choice] = await db
     .select()
     .from(schema.choices)
-    .where(and(eq(schema.choices.publicId, input.choicePublicId), eq(schema.choices.variantId, row.variantId)))
+    .where(and(eq(schema.choices.publicId, input.choicePublicId), eq(schema.choices.variantId, aq.variantId)))
     .limit(1);
   if (!choice) return { ok: false, reason: "invalid" };
 
@@ -386,39 +438,53 @@ export async function submitAnswer(
     await db
       .update(schema.attemptQuestions)
       .set({ answerChoiceId: choice.id, answeredAt: new Date() })
-      .where(eq(schema.attemptQuestions.id, row.id));
+      .where(eq(schema.attemptQuestions.id, aq.id));
     return { ok: true, done: false, correction: null };
   }
 
+  const [level] = await db.select({ tier: schema.levels.tier }).from(schema.levels).where(eq(schema.levels.id, attempt.levelId)).limit(1);
+  const paid = covers(await getAccess(user.id), (level?.tier ?? "instructor") as Tier);
+
   // Entraînement : une seule réponse par question (protège aussi du double envoi).
-  const updated = await db
-    .update(schema.attemptQuestions)
-    .set({ answerChoiceId: choice.id, isCorrect: choice.correct, answeredAt: new Date() })
-    .where(and(eq(schema.attemptQuestions.id, row.id), isNull(schema.attemptQuestions.answerChoiceId)))
-    .returning({ id: schema.attemptQuestions.id });
+  // Compte gratuit : le quota est vérifié et la réponse enregistrée sous verrou,
+  // pour que deux requêtes simultanées ne puissent pas le dépasser.
+  const outcome = await db.transaction(async (tx) => {
+    if (!paid && aq.answerChoiceId === null) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext((select email_canonical from users where id = ${user.id})))`);
+      const [used] = await tx.execute<{ n: number }>(sql`
+        select count(*)::int as n
+        from attempt_questions q
+        join attempts a on a.id = q.attempt_id
+        join users u on u.id = a.user_id
+        where q.answer_choice_id is not null
+          and u.email_canonical = (select email_canonical from users where id = ${user.id})
+      `);
+      if (Number(used?.n ?? 0) >= freeQuota()) return "quota" as const;
+    }
+    const updated = await tx
+      .update(schema.attemptQuestions)
+      .set({ answerChoiceId: choice.id, isCorrect: choice.correct, answeredAt: new Date() })
+      .where(and(eq(schema.attemptQuestions.id, aq.id), isNull(schema.attemptQuestions.answerChoiceId)))
+      .returning({ id: schema.attemptQuestions.id });
+    return updated.length > 0 ? ("stored" as const) : ("already" as const);
+  });
+  if (outcome === "quota") return { ok: false, reason: "quota" };
 
-  const [stored] = await db.select().from(schema.attemptQuestions).where(eq(schema.attemptQuestions.id, row.id)).limit(1);
-  const [correct] = await db
-    .select({ publicId: schema.choices.publicId })
-    .from(schema.choices)
-    .where(and(eq(schema.choices.variantId, row.variantId), eq(schema.choices.correct, true)))
-    .limit(1);
-  const texts = await loadTexts(row.variantId, input.locale);
+  const [stored] = await db.select().from(schema.attemptQuestions).where(eq(schema.attemptQuestions.id, aq.id)).limit(1);
+  const { texts, choices } = await loadMany([aq.variantId], input.locale);
+  const correctEntry = [...(choices.get(aq.variantId)?.values() ?? [])].find((c) => c.correct);
 
-  const [open] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(schema.attemptQuestions)
-    .where(and(eq(schema.attemptQuestions.attemptId, attempt.id), isNull(schema.attemptQuestions.answerChoiceId)));
-  const done = (open?.n ?? 0) === 0;
-  if (done && updated.length > 0) await finalize(attempt.id);
+  const open = (await activeRows(attempt.id)).filter((r) => r.answerChoiceId === null).length;
+  const done = open === 0;
+  if (done) await finalize(attempt.id);
 
   return {
     ok: true,
     done,
     correction: {
       correct: stored?.isCorrect === true,
-      correctId: correct?.publicId ?? "",
-      explanation: texts?.explanation ?? "",
+      correctId: correctEntry?.publicId ?? "",
+      explanation: texts.get(aq.variantId)?.explanation ?? "",
     },
   };
 }
@@ -443,6 +509,7 @@ export type ResultView = {
     position: number;
     questionId: string;
     retired: boolean;
+    translated: boolean;
     stem: string;
     explanation: string;
     isCorrect: boolean;
@@ -468,6 +535,7 @@ export async function getResult(user: CurrentUser, attemptPublicId: string, loca
     .where(eq(schema.attemptQuestions.attemptId, attempt.id))
     .orderBy(asc(schema.attemptQuestions.position));
 
+  const { texts: textMap, choices: choiceMap } = await loadMany(rows.map((r) => r.aq.variantId), locale);
   const items: ResultView["items"] = [];
   const domainMap = new Map<string, { correct: number; total: number }>();
   let correct = 0;
@@ -475,8 +543,8 @@ export async function getResult(user: CurrentUser, attemptPublicId: string, loca
 
   for (const r of rows) {
     const retired = r.status === "retired";
-    const texts = await loadTexts(r.aq.variantId, locale);
-    const ids = await choicePublicIds(r.aq.variantId);
+    const texts = textMap.get(r.aq.variantId);
+    const ids = choiceMap.get(r.aq.variantId);
     const isCorrect = r.aq.isCorrect === true;
     if (!retired) {
       total += 1;
@@ -490,12 +558,13 @@ export async function getResult(user: CurrentUser, attemptPublicId: string, loca
       position: r.aq.position,
       questionId: r.questionPublicId,
       retired,
+      translated: locale !== "en" && texts?.usedLocale === locale,
       stem: texts?.stem ?? "",
       explanation: texts?.explanation ?? "",
       isCorrect,
       choices: r.aq.choiceOrder.map((id) => ({
         text: texts?.choices.get(id) ?? "",
-        correct: ids.get(id)?.correct === true,
+        correct: ids?.get(id)?.correct === true,
         selected: r.aq.answerChoiceId === id,
       })),
     });
@@ -562,6 +631,8 @@ export type DashboardStats = {
 };
 
 export async function getDashboardStats(user: CurrentUser, levelId: number): Promise<DashboardStats> {
+  // Scores par domaine : toutes fédérations confondues, car les questions de théorie sont communes.
+  // Seules les questions auxquelles le candidat a réellement répondu comptent.
   const byDomain = await db.execute<{ code: string; correct: number; total: number }>(sql`
     select d.code,
            count(*) filter (where aq.is_correct)::int as correct,
@@ -570,8 +641,8 @@ export async function getDashboardStats(user: CurrentUser, levelId: number): Pro
     join attempts a on a.id = aq.attempt_id
     join questions q on q.id = aq.question_id
     join domains d on d.id = q.domain_id
-    where a.user_id = ${user.id} and a.level_id = ${levelId}
-      and aq.is_correct is not null and q.status <> 'retired'
+    where a.user_id = ${user.id}
+      and aq.answer_choice_id is not null and aq.is_correct is not null and q.status <> 'retired'
     group by d.code, d.position
     order by d.position
   `);
@@ -588,6 +659,7 @@ export async function getDashboardStats(user: CurrentUser, levelId: number): Pro
     ) last where last.is_correct = false
   `);
 
+  // La préparation à l'examen reste propre au niveau : elle dépend de son format et de son seuil.
   const exams = await db
     .select()
     .from(schema.attempts)

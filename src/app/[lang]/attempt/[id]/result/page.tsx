@@ -6,6 +6,7 @@ import { getResult } from "@/lib/dal/attempts";
 import { percent } from "@/lib/scoring";
 import { Turtle } from "@/components/Turtle";
 import { IconCheck, IconCross } from "@/components/icons";
+import { ReportBox, type ReportLabels } from "@/components/ReportBox";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -18,6 +19,10 @@ export default async function ResultPage({ params }: { params: Promise<{ lang: s
   if (result === "open") redirect(`/${lang}/attempt/${id}`);
   const domains = t.domains as Record<string, string>;
   const good = result.passed ?? result.percent >= 75;
+  const reportLabels: ReportLabels = {
+    reportError: t.report.error, reportTranslation: t.report.translation, reportComment: t.report.comment, reportProposed: t.report.proposed,
+    reportSend: t.report.send, reportThanks: t.report.thanks, reportCancel: t.report.cancel, reportTooMany: t.report.tooMany, error: t.errors.generic,
+  };
 
   return (
     <section className="shell narrow stack-lg pt-2">
@@ -58,10 +63,10 @@ export default async function ResultPage({ params }: { params: Promise<{ lang: s
 
       <div className="stack">
         <h2 className="text-2xl">{t.result.review}</h2>
-        {result.items.map((item) => (
+        {result.items.map((item, index) => (
           <article key={item.position} className="card card-flat stack">
             <p className={`verdict text-lg ${item.isCorrect ? "" : "verdict-wrong"}`}>
-              {item.isCorrect ? <IconCheck /> : <IconCross />} {item.position}. {item.isCorrect ? t.session.correct : t.session.incorrect}
+              {item.isCorrect ? <IconCheck /> : <IconCross />} {index + 1}. {item.isCorrect ? t.session.correct : t.session.incorrect}
             </p>
             {item.retired && <p className="notice">{t.result.retired}</p>}
             <p className="font-bold">{item.stem}</p>
@@ -79,6 +84,7 @@ export default async function ResultPage({ params }: { params: Promise<{ lang: s
             </ul>
             {!item.choices.some((c) => c.selected) && <p className="muted text-sm">{t.result.noAnswer}</p>}
             <p className="notice"><span className="font-bold">{t.session.explanation} : </span>{item.explanation}</p>
+            {!item.retired && <ReportBox questionId={item.questionId} canTranslate={item.translated} lang={lang} l={reportLabels} />}
           </article>
         ))}
       </div>

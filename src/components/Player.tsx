@@ -1,20 +1,19 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { answerAction, finishAction, reportAction } from "@/app/actions";
+import { answerAction, finishAction } from "@/app/actions";
 import type { QuestionView } from "@/lib/dal/attempts";
 import { Turtle } from "@/components/Turtle";
+import { ReportBox, type ReportLabels } from "@/components/ReportBox";
 
 export type PlayerLabels = {
   question: string; of: string; submit: string; next: string; finish: string;
   correct: string; incorrect: string; explanation: string;
   fallback: string; demo: string;
   timeLeft: string; examFinish: string; confirmFinish: string; answered: string; prev: string; examNext: string; saved: string;
-  reportError: string; reportTranslation: string; reportComment: string; reportProposed: string; reportSend: string; reportThanks: string; reportCancel: string; reportTooMany: string;
-  error: string;
-};
+} & ReportLabels;
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -25,76 +24,37 @@ function Cross() {
   return (<svg viewBox="0 0 24 24" className="mark-icon" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6q6 5 12 12M18 6q-7 6-12 12" /></svg>);
 }
 
-function Timer({ deadline, label, onExpire }: { deadline: string; label: string; onExpire: () => void }) {
-  const [left, setLeft] = useState<number | null>(null);
+/**
+ * Le serveur donne le temps restant. Le décompte utilise une horloge monotone :
+ * l'heure réglée sur l'appareil n'a aucun effet, et c'est le serveur qui clôt l'examen.
+ */
+function Timer({ seconds, label, onExpire }: { seconds: number; label: string; onExpire: () => void }) {
+  const [left, setLeft] = useState(seconds);
+  const fired = useRef(false);
+  const expire = useRef(onExpire);
   useEffect(() => {
+    expire.current = onExpire;
+  });
+  useEffect(() => {
+    const startedAt = performance.now();
     const tick = () => {
-      const s = Math.max(0, Math.round((new Date(deadline).getTime() - Date.now()) / 1000));
+      const s = Math.max(0, Math.ceil(seconds - (performance.now() - startedAt) / 1000));
       setLeft(s);
-      if (s <= 0) onExpire();
+      if (s <= 0 && !fired.current) {
+        fired.current = true;
+        // Une seconde de marge pour que l'échéance soit aussi passée côté serveur.
+        setTimeout(() => expire.current(), 1000);
+      }
     };
-    tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [deadline, onExpire]);
-  if (left === null) return null;
+  }, [seconds]);
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");
   return (
     <p className={`tag ${left < 120 ? "tag-peach" : "tag-sky"} text-base`} role="timer" aria-live="off">
       {label} <span className="font-display tabular-nums" dir="ltr">{mm}:{ss}</span>
     </p>
-  );
-}
-
-function ReportBox({ view, lang, l }: { view: QuestionView; lang: string; l: PlayerLabels }) {
-  const [kind, setKind] = useState<"content" | "translation" | null>(null);
-  const [status, setStatus] = useState<"idle" | "sent" | "limited" | "error">("idle");
-  const [pending, start] = useTransition();
-  if (status === "sent") return <p className="notice">{l.reportThanks}</p>;
-  return (
-    <div className="stack text-sm">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="link" onClick={() => setKind("content")}>{l.reportError}</button>
-        {view.translationState === "machine" && (
-          <button type="button" className="link" onClick={() => setKind("translation")}>{l.reportTranslation}</button>
-        )}
-      </div>
-      {kind && (
-        <form
-          className="stack notice"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const data = new FormData(e.currentTarget);
-            start(async () => {
-              const result = await reportAction({
-                questionId: view.questionId,
-                kind,
-                comment: String(data.get("comment") ?? ""),
-                proposedText: String(data.get("proposed") ?? ""),
-                locale: lang,
-              });
-              setStatus(result === "ok" ? "sent" : result === "limited" ? "limited" : "error");
-            });
-          }}
-        >
-          <label className="label" htmlFor="report-comment">{l.reportComment}</label>
-          <textarea className="field" id="report-comment" name="comment" rows={2} maxLength={1000} required={kind === "content"} />
-          {kind === "translation" && (
-            <>
-              <label className="label" htmlFor="report-proposed">{l.reportProposed}</label>
-              <textarea className="field" id="report-proposed" name="proposed" rows={3} maxLength={2000} />
-            </>
-          )}
-          {status === "limited" && <p role="alert">{l.reportTooMany}</p>}
-          {status === "error" && <p role="alert">{l.error}</p>}
-          <div className="flex gap-2">
-            <button className="btn btn-primary btn-sm" type="submit" disabled={pending}>{l.reportSend}</button>
-            <button className="btn btn-light btn-sm" type="button" onClick={() => setKind(null)}>{l.reportCancel}</button>
-          </div>
-        </form>
-      )}
-    </div>
   );
 }
 
@@ -116,6 +76,7 @@ export function Player({ view, lang, l }: { view: QuestionView; lang: string; l:
       const result = await answerAction({ attemptId: view.attemptId, position: view.position, choiceId, locale: lang });
       if (!result.ok) {
         if (result.reason === "closed") router.replace(resultUrl);
+        else if (result.reason === "quota") router.replace(`/${lang}/pricing?e=quota`);
         else setError(true);
         return;
       }
@@ -143,13 +104,27 @@ export function Player({ view, lang, l }: { view: QuestionView; lang: string; l:
     return id === selected ? "choice choice-selected" : "choice";
   }
 
+  // Groupe de boutons radio : les flèches déplacent le focus et la sélection.
+  function onKeys(e: React.KeyboardEvent<HTMLUListElement>) {
+    const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    if (!step || locked) return;
+    e.preventDefault();
+    const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button[role=radio]")];
+    const current = buttons.findIndex((b) => b === document.activeElement);
+    const next = buttons[(current + step + buttons.length) % buttons.length];
+    next?.focus();
+    const id = next?.dataset.choice;
+    if (id) pick(id);
+  }
+  const focusable = selected ?? view.choices[0]?.id;
+
   return (
     <div className="stack">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-display text-lg">{l.question} {view.position} {l.of} {view.total}</p>
-        {isExam && view.deadlineAt && <Timer deadline={view.deadlineAt} label={l.timeLeft} onExpire={() => router.replace(resultUrl)} />}
+        <p className="font-display text-lg">{l.question} {view.number} {l.of} {view.total}</p>
+        {isExam && view.remainingSeconds !== null && <Timer seconds={view.remainingSeconds} label={l.timeLeft} onExpire={() => router.replace(resultUrl)} />}
       </div>
-      <progress className="bar" max={view.total} value={isExam ? view.answeredCount : view.position - (locked ? 0 : 1)} />
+      <progress className="bar" max={view.total} value={isExam ? view.answeredCount : view.number - (locked ? 0 : 1)} />
 
       <div className="card stack">
         {view.isMock && <p><span className="tag tag-peach">{l.demo}</span></p>}
@@ -157,13 +132,15 @@ export function Player({ view, lang, l }: { view: QuestionView; lang: string; l:
 
         {view.translationState === "fallback" && <p className="notice text-sm">{l.fallback}</p>}
 
-        <ul className="stack" role="radiogroup">
+        <ul className="stack" role="radiogroup" aria-label={view.stem} onKeyDown={onKeys}>
           {view.choices.map((c, i) => (
             <li key={c.id}>
               <button
                 type="button"
                 role="radio"
                 aria-checked={selected === c.id}
+                data-choice={c.id}
+                tabIndex={c.id === focusable ? 0 : -1}
                 className={choiceClass(c.id)}
                 disabled={locked}
                 onClick={() => pick(c.id)}
@@ -202,16 +179,14 @@ export function Player({ view, lang, l }: { view: QuestionView; lang: string; l:
               <p className="font-bold">{l.explanation}</p>
               <p>{correction.explanation}</p>
             </div>
-            {done ? (
-              <Link className="btn btn-primary" href={resultUrl}>{l.finish}</Link>
-            ) : view.position >= view.total ? (
+            {done || view.number >= view.total ? (
               <Link className="btn btn-primary" href={resultUrl}>{l.finish}</Link>
             ) : (
-              <button className="btn btn-primary" type="button" onClick={() => router.push(`/${lang}/attempt/${view.attemptId}?n=${view.position + 1}`)}>
+              <button className="btn btn-primary" type="button" onClick={() => router.push(`/${lang}/attempt/${view.attemptId}?n=${view.number + 1}`)}>
                 {l.next}
               </button>
             )}
-            <ReportBox view={view} lang={lang} l={l} />
+            <ReportBox questionId={view.questionId} canTranslate={view.translationState === "machine"} lang={lang} l={l} />
           </div>
         )}
 
@@ -220,8 +195,8 @@ export function Player({ view, lang, l }: { view: QuestionView; lang: string; l:
             <p className="text-sm muted" aria-live="polite">{saved ? l.saved : " "} · {view.answeredCount + (saved && !view.selectedId ? 1 : 0)}/{view.total} {l.answered}</p>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex gap-2">
-                {view.position > 1 && <Link className="btn btn-light btn-sm" href={`/${lang}/attempt/${view.attemptId}?q=${view.position - 1}`}>{l.prev}</Link>}
-                {view.position < view.total && <Link className="btn btn-sky btn-sm" href={`/${lang}/attempt/${view.attemptId}?q=${view.position + 1}`}>{l.examNext}</Link>}
+                {view.prevPosition !== null && <Link className="btn btn-light btn-sm" href={`/${lang}/attempt/${view.attemptId}?q=${view.prevPosition}`}>{l.prev}</Link>}
+                {view.nextPosition !== null && <Link className="btn btn-sky btn-sm" href={`/${lang}/attempt/${view.attemptId}?q=${view.nextPosition}`}>{l.examNext}</Link>}
               </div>
               <form
                 action={finishAction}

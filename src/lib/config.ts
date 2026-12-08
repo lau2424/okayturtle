@@ -36,12 +36,16 @@ export const MAX_QUESTIONS_PER_DAY = 300;
 // Tailles de séance décidées par le porteur du projet.
 export const SESSION_SIZES = [20, 30] as const;
 
-/** Adresse canonique : sans alias « +xxx », et sans points pour Gmail. */
-export function canonicalEmail(email: string): string {
-  const [localRaw, domainRaw = ""] = email.trim().toLowerCase().split("@");
-  let local = localRaw.split("+")[0];
-  let domain = domainRaw;
-  if (domain === "googlemail.com") domain = "gmail.com";
-  if (domain === "gmail.com") local = local.replace(/\./g, "");
-  return `${local}@${domain}`;
+export { canonicalEmail } from "./canonical-email";
+
+/** Identité de l'éditeur, affichée dans les pages légales. Rien n'est inventé : tout vient de l'environnement. */
+export function legalIdentity() {
+  return {
+    company: process.env.LEGAL_COMPANY || "",
+    address: process.env.LEGAL_ADDRESS || "",
+    registration: process.env.LEGAL_REGISTRATION || "",
+    vat: process.env.LEGAL_VAT || "",
+    email: process.env.LEGAL_EMAIL || "",
+    reviewed: process.env.LEGAL_REVIEWED === "1",
+  };
 }
