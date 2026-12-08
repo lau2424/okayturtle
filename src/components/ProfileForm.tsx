@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { saveProfileAction, skipProfileAction, type FormState } from "@/app/actions";
+import { saveProfileAction, type FormState } from "@/app/actions";
 import { AGE_RANGES, DIVE_COUNTS, GOALS, REFERRALS } from "@/lib/profile";
 
 export type ProfileValues = {
@@ -10,7 +10,7 @@ export type ProfileValues = {
 };
 export type ProfileLabels = {
   firstName: string; ageRange: string; country: string; examMonth: string; trainingCenter: string; referral: string; diveCount: string; goal: string;
-  choose: string; marketing: string; optional: string; save: string; skip: string; error: string;
+  choose: string; marketing: string; save: string; error: string;
   referrals: Record<string, string>; goals: Record<string, string>; dives: Record<string, string>;
 };
 
@@ -23,7 +23,6 @@ export function ProfileForm({ lang, mode, values, countries, l }: {
       <form action={action} className="stack">
         <input type="hidden" name="lang" value={lang} />
         <input type="hidden" name="mode" value={mode} />
-        <p className="text-sm muted">{l.optional}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="pf-first">{l.firstName}</label>
@@ -81,12 +80,6 @@ export function ProfileForm({ lang, mode, values, countries, l }: {
         {state?.error && <p className="notice notice-warn" role="alert">{l.error}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending}>{l.save}</button>
       </form>
-      {mode === "welcome" && (
-        <form action={skipProfileAction}>
-          <input type="hidden" name="lang" value={lang} />
-          <button className="btn btn-light btn-block" type="submit">{l.skip}</button>
-        </form>
-      )}
     </div>
   );
 }

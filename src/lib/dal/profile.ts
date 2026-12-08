@@ -14,7 +14,7 @@ export async function getProfile(user: CurrentUser): Promise<ProfileValues> {
   };
 }
 
-/** Vrai si l'écran de bienvenue n'a encore été ni rempli ni passé. */
+/** Vrai si l'écran de bienvenue n'a pas encore été validé. */
 export async function profilePending(userId: number): Promise<boolean> {
   const [u] = await db.select({ asked: schema.users.profileAskedAt }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
   return !!u && u.asked === null;
@@ -35,16 +35,12 @@ export async function saveProfile(user: CurrentUser, input: Omit<ProfileValues, 
     .where(eq(schema.users.id, user.id));
 }
 
-export async function skipProfile(user: CurrentUser): Promise<void> {
-  await db.update(schema.users).set({ profileAskedAt: new Date() }).where(eq(schema.users.id, user.id));
-}
-
 export function profileLabels(t: Dictionary, mode: "welcome" | "account"): ProfileLabels {
   const p = t.profile;
   return {
     firstName: p.firstName, ageRange: p.ageRange, country: p.country, examMonth: p.examMonth, trainingCenter: p.trainingCenter,
-    referral: p.referral, diveCount: p.diveCount, goal: p.goal, choose: p.choose, marketing: p.marketing, optional: p.optional,
-    save: mode === "welcome" ? p.continue : t.account.save, skip: p.skip, error: t.errors.generic,
+    referral: p.referral, diveCount: p.diveCount, goal: p.goal, choose: p.choose, marketing: p.marketing,
+    save: mode === "welcome" ? p.continue : t.account.save, error: t.errors.generic,
     referrals: p.referrals, goals: p.goals, dives: p.dives,
   };
 }

@@ -232,8 +232,7 @@
   "profile": {
     "title": "Mon profil",
     "welcomeTitle": "Faisons connaissance",
-    "welcomeIntro": "Quelques questions pour mieux t'accompagner. Tu peux tout passer.",
-    "optional": "Tout est facultatif.",
+    "welcomeIntro": "Quelques questions pour mieux t'accompagner.",
     "firstName": "Prénom",
     "ageRange": "Tranche d'âge",
     "country": "Pays",
@@ -244,8 +243,7 @@
     "goal": "Après l'examen, tu veux",
     "choose": "Choisir",
     "marketing": "Je veux recevoir par e-mail les nouveautés et les offres d'Okay Turtle. Je peux me désinscrire à tout moment depuis mon compte.",
-    "continue": "Enregistrer et commencer",
-    "skip": "Passer pour l'instant",
+    "continue": "Continuer",
     "referrals": {
       "instructor": "Mon formateur ou mon centre",
       "friend": "Un ami ou un autre élève",

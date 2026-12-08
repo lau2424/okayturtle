@@ -232,8 +232,7 @@
   "profile": {
     "title": "My profile",
     "welcomeTitle": "Let's get to know you",
-    "welcomeIntro": "A few questions so we can help you better. You can skip all of them.",
-    "optional": "Everything is optional.",
+    "welcomeIntro": "A few questions so we can help you better.",
     "firstName": "First name",
     "ageRange": "Age range",
     "country": "Country",
@@ -244,8 +243,7 @@
     "goal": "After the exam, you want to",
     "choose": "Choose",
     "marketing": "I want to receive Okay Turtle news and offers by email. I can unsubscribe at any time from my account.",
-    "continue": "Save and start",
-    "skip": "Skip for now",
+    "continue": "Continue",
     "referrals": {
       "instructor": "My instructor or dive center",
       "friend": "A friend or fellow student",

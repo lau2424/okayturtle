@@ -14,7 +14,7 @@ import { setUserLevel } from "@/lib/dal/catalog";
 import { finishAttempt, startExam, startPractice, submitAnswer, type AnswerResult } from "@/lib/dal/attempts";
 import { createReport } from "@/lib/dal/reports";
 import { createCheckout } from "@/lib/dal/billing";
-import { profilePending, saveProfile, skipProfile } from "@/lib/dal/profile";
+import { profilePending, saveProfile } from "@/lib/dal/profile";
 import { AGE_RANGES, COUNTRIES, DIVE_COUNTS, GOALS, REFERRALS } from "@/lib/profile";
 import { SESSION_COOKIE, SESSION_SIZES, canonicalEmail, isProd } from "@/lib/config";
 import { hashToken } from "@/lib/ids";
@@ -219,14 +219,6 @@ export async function saveProfileAction(_prev: FormState, formData: FormData): P
   if (!input.success) return { error: "generic" };
   await saveProfile(user, { ...input.data, marketing: formData.get("marketing") === "on" });
   redirect(formData.get("mode") === "account" ? `/${locale}/account?saved=1` : `/${locale}/dashboard`);
-}
-
-export async function skipProfileAction(formData: FormData): Promise<void> {
-  const locale = lang(formData);
-  const user = await getCurrentUser();
-  if (!user) redirect(`/${locale}/login`);
-  await skipProfile(user);
-  redirect(`/${locale}/dashboard`);
 }
 
 export async function deleteAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
