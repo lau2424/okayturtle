@@ -78,9 +78,12 @@ Un lot est un fichier JSON contenant un tableau de questions. Le fichier reste h
 
 - `key` : identifiant stable de la question. Une clé déjà importée est ignorée.
 - `domain` : `physics`, `physiology`, `decompression`, `equipment`, `environment`, `skills` ou `standards`.
-- `federations` : facultatif. Absent, la question vaut pour toutes les fédérations des paliers cités.
+- `federations` : facultatif pour la théorie. Absent, la question fait partie du **tronc commun** et vaut pour toutes les fédérations des paliers cités. Obligatoire pour le domaine `standards`.
+- `revision` : obligatoire pour le domaine `standards`. Année ou référence de la révision du document de standards, pour savoir quoi revoir à chaque mise à jour de la fédération.
 - `variants` : une seule variante `any`, ou deux variantes `metric` et `imperial`. Une question de calcul existe toujours dans les deux systèmes.
 - La **première** proposition est la bonne réponse. L'ordre est mélangé à l'affichage.
 - Le texte anglais est obligatoire.
+
+Les lots vivent dans `lots/`, dossier exclu de git et de l'image Docker : le dépôt est public et la banque n'y entre jamais. Un lot peut être produit par un script (`lots/pilote-01.build.mjs`) : les valeurs des questions de calcul y sont calculées, pas saisies.
 
 Commandes : `npm run questions:import -- lot.json` contrôle le fichier sans rien écrire. Avec `--apply`, les questions sont créées en **brouillon** et ne sont servies qu'après validation dans l'admin.

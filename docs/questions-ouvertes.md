@@ -94,3 +94,7 @@ Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2
 | 56 | Noms réels des niveaux par fédération : les noms installés par le référentiel sont provisoires | 04 |
 | 57 | Résolu le 2026-12-08 : boutons principaux en terracotta foncé #B84A36 | 18 |
 | 58 | Résolu le 2026-12-08 : à la suppression du compte, les réponses sont gardées sous forme anonyme | 12 |
+| 59 | Résolu le 2026-12-08 : théorie en tronc commun, standards par fédération, SSI et PADI en premier (décision 020) | 04, 06 |
+| 60 | Résolu le 2026-12-08 : une fédération sans standards reste vendable, avec la mention « standards à venir » | 11 |
+| 61 | Lot pilote 01 (50 questions de théorie commune) importé en brouillon : à relire par le porteur du projet avant toute montée en volume | 06 |
+| 62 | Formats d'examen SSI et PADI : à relever dans les documents officiels (nombre de questions, durée, seuils) | 04 |

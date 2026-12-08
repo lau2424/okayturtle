@@ -46,3 +46,6 @@ sources/
 
 # Sauvegardes de la base : jamais versionnées
 backups/
+
+# Lots de questions : la banque ne va jamais dans le dépôt public
+lots/

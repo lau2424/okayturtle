@@ -27,7 +27,7 @@ Société établie en **Bulgarie**, État membre de l'Union européenne.
 
 | Fichier | Titre | Éditeur ou fédération | Langue | Édition, date | Comment il a été obtenu | Droits détenus | Domaines couverts |
 |---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| `sources/us-navy/us-diving-manual-rev7.pdf` | U.S. Navy Diving Manual, SS521-AG-PRO-010 | Naval Sea Systems Command (marine américaine) | Anglais | Revision 7, 1er décembre 2016 (ce n'est pas la « Change A » de 2018) | Téléchargé le 2026-12-08 depuis une copie hébergée par l'Arizona State University, le site officiel NAVSEA refusant les téléchargements automatisés | Œuvre du gouvernement américain, « approved for public release, distribution unlimited » | Physique, physiologie, décompression |
 
 ## Marques des fédérations
 
