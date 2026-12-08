@@ -48,7 +48,9 @@ await shot(page, "04-tableau-de-bord-vide");
 // Séance d'entraînement
 await page.getByRole("link", { name: /Commencer/ }).first().click();
 await page.waitForURL("**/fr/practice");
-await page.getByText("10", { exact: true }).click();
+ok("tailles de séance : 20 et 30 seulement", (await page.locator("input[name=size]").count()) === 2);
+await page.getByText("30", { exact: true }).click();
+await page.getByText("20", { exact: true }).click();
 await page.getByRole("button", { name: /Commencer/ }).click();
 await page.waitForURL("**/fr/attempt/*");
 await shot(page, "05-question");
@@ -58,7 +60,12 @@ const before = await page.content();
 ok("page de question sans explication ni marque de bonne réponse", !before.includes("choice-right") && !/Explication/.test(await page.textContent("main")));
 
 let answered = 0;
-for (let i = 0; i < 10; i++) {
+// Clavier : les flèches déplacent la sélection dans le groupe de propositions.
+await page.getByRole("radio").first().focus();
+await page.keyboard.press("ArrowDown");
+ok("clavier : la flèche sélectionne la proposition suivante", (await page.getByRole("radio").nth(1).getAttribute("aria-checked")) === "true");
+
+for (let i = 0; i < 20; i++) {
   await page.getByRole("radio").nth(i % 4).click();
   await page.getByRole("button", { name: "Vérifier ma réponse" }).click();
   await page.getByText("Explication").waitFor();
@@ -78,8 +85,23 @@ for (let i = 0; i < 10; i++) {
   else { await page.getByRole("link", { name: "Voir mes résultats" }).click(); break; }
 }
 await page.waitForURL("**/result");
-ok("séance de 10 questions terminée", answered === 10, String(answered));
+ok("séance de 20 questions terminée", answered === 20, String(answered));
+ok("revue : signalement possible depuis les résultats", (await page.getByRole("button", { name: "Signaler une erreur" }).count()) === 20);
 await shot(page, "07-resultats");
+
+// Quota gratuit épuisé par les 20 réponses
+await page.goto(BASE + "/fr/practice");
+await page.getByRole("button", { name: /Commencer/ }).click();
+await page.waitForURL("**/fr/practice?e=quota");
+ok("quota gratuit épuisé après 20 réponses", true);
+
+// Pages légales et export des données
+await page.getByRole("link", { name: "Conditions" }).click();
+await page.waitForURL("**/fr/legal/terms");
+ok("conditions générales affichées, marquées comme projet", (await page.textContent("main")).includes("Projet de texte"));
+const exported = await page.request.get(BASE + "/api/account/export");
+const data = await exported.json();
+ok("export des données : compte et séances, sans identifiant interne", exported.status() === 200 && data.account.email === email && data.sessions.length === 1 && !/"(id|userId)":\s*\d/.test(JSON.stringify(data)));
 
 // Examen blanc verrouillé, puis paiement simulé
 await page.goto(BASE + "/fr/exam");
@@ -109,6 +131,8 @@ page.once("dialog", (d) => d.accept());
 await page.getByRole("button", { name: "Terminer l'examen" }).click();
 await page.waitForURL("**/result");
 ok("examen terminé et corrigé avec le seuil", (await page.textContent("main")).includes("Seuil de réussite"));
+await page.waitForTimeout(2500);
+ok("examen clos : pas de boucle de redirection", page.url().endsWith("/result"));
 await shot(page, "10-resultat-examen");
 await page.goto(BASE + "/fr/dashboard");
 await shot(page, "11-tableau-de-bord");
@@ -119,6 +143,7 @@ await shot(page, "12-historique");
 const wide = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const p2 = await wide.newPage();
 p2.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+ok("export refusé sans session", (await p2.request.get(BASE + "/api/account/export")).status() === 401);
 await p2.goto(BASE + "/en");
 await shot(p2, "13-home-desktop");
 await p2.goto(BASE + "/ar");

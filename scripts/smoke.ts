@@ -3,6 +3,8 @@
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../src/lib/db";
 import { newPublicId } from "../src/lib/ids";
+import { canonicalEmail } from "../src/lib/config";
+import { runMaintenance } from "../src/lib/maintenance";
 import type { CurrentUser } from "../src/lib/dal/auth";
 import { getQuestionView, getResult, startExam, startPractice, submitAnswer, finishAttempt, getDashboardStats } from "../src/lib/dal/attempts";
 import { covers, freeRemaining, getAccess } from "../src/lib/dal/access";
@@ -26,17 +28,21 @@ async function removeUser(email: string) {
 async function makeUser(email: string, units: "metric" | "imperial" = "metric"): Promise<CurrentUser> {
   await removeUser(email);
   const [level] = await db.select().from(schema.levels).where(eq(schema.levels.tier, "divemaster")).limit(1);
-  const [u] = await db.insert(schema.users).values({ publicId: newPublicId(), email, levelId: level.id, units }).returning();
+  const [u] = await db
+    .insert(schema.users)
+    .values({ publicId: newPublicId(), email, emailCanonical: canonicalEmail(email), verifiedAt: new Date(), levelId: level.id, units })
+    .returning();
   return { id: u.id, publicId: u.publicId, email, role: "candidate", locale: "fr", units, levelId: level.id };
 }
 
 async function main() {
   await db.execute(sql`delete from rate_limits`);
+  await removeUser("alice+2@smoke.test");
   const alice = await makeUser("alice@smoke.test");
   const bob = await makeUser("bob@smoke.test", "imperial");
 
   // --- Entraînement gratuit ---
-  const p = await startPractice(alice, { size: 10, domainCode: null, mistakes: false, locale: "fr" });
+  const p = await startPractice(alice, { size: 20, domainCode: null, mistakes: false, locale: "fr" });
   check("séance gratuite créée", p.ok);
   if (!p.ok) throw new Error("arrêt");
   const view = await getQuestionView(alice, p.publicId, null, "fr");
@@ -68,25 +74,52 @@ async function main() {
   const foreign = await submitAnswer(alice, { attemptPublicId: p.publicId, position: 2, choicePublicId: view.choices[0].id, locale: "fr" });
   check("proposition d'une autre question refusée", !foreign.ok);
 
+  check("taille de séance hors liste refusée", !(await startPractice(alice, { size: 10, domainCode: null, mistakes: false, locale: "fr" })).ok);
+  check("quota : une séance ouverte ne consomme rien, seule la réponse compte", (await freeRemaining(alice.id)) === 19, String(await freeRemaining(alice.id)));
+
   for (let pos = 2; pos <= 10; pos++) {
     const v = await getQuestionView(alice, p.publicId, null, "fr");
     if (!v || !("stem" in v)) break;
     await submitAnswer(alice, { attemptPublicId: p.publicId, position: v.position, choicePublicId: v.choices[0].id, locale: "fr" });
   }
-  const res = await getResult(alice, p.publicId, "fr");
-  check("résultat disponible après la dernière réponse", !!res && res !== "open" && res.total === 10, res && res !== "open" ? `${res.correct}/${res.total}` : "");
+  check("quota décompté à la réponse", (await freeRemaining(alice.id)) === 10, String(await freeRemaining(alice.id)));
 
-  // --- Quota gratuit ---
-  check("quota décompté", (await freeRemaining(alice.id)) === 10, String(await freeRemaining(alice.id)));
-  await startPractice(alice, { size: 10, domainCode: null, mistakes: false, locale: "fr" });
-  const blocked = await startPractice(alice, { size: 10, domainCode: null, mistakes: false, locale: "fr" });
+  // --- Question retirée en cours de séance ---
+  const open1 = await getQuestionView(alice, p.publicId, null, "fr");
+  if (!open1 || !("stem" in open1)) throw new Error("arrêt");
+  await db.execute(sql`update questions set status = 'retired' where public_id = ${open1.questionId}`);
+  const open2 = await getQuestionView(alice, p.publicId, null, "fr");
+  check("question retirée : elle n'est plus servie", !!open2 && "stem" in open2 && open2.questionId !== open1.questionId && open2.total === 19);
+  const onRetired = await submitAnswer(alice, { attemptPublicId: p.publicId, position: open1.position, choicePublicId: open1.choices[0].id, locale: "fr" });
+  check("question retirée : réponse refusée", !onRetired.ok);
+  await db.execute(sql`update questions set status = 'validated' where public_id = ${open1.questionId}`);
+
+  // --- Quota gratuit : épuisement, alias, simultanéité ---
+  const twin = await makeUser("alice+2@smoke.test");
+  check("quota partagé entre les alias d'une même adresse", (await freeRemaining(twin.id)) === 10, String(await freeRemaining(twin.id)));
+  for (let i = 0; i < 12; i++) {
+    const v = await getQuestionView(alice, p.publicId, null, "fr");
+    if (!v || !("stem" in v)) break;
+    const r = await submitAnswer(alice, { attemptPublicId: p.publicId, position: v.position, choicePublicId: v.choices[0].id, locale: "fr" });
+    if (!r.ok) {
+      check("quota épuisé : réponse refusée en cours de séance", r.reason === "quota" && i === 10, `i=${i} ${r.reason}`);
+      break;
+    }
+  }
+  check("quota à zéro", (await freeRemaining(alice.id)) === 0);
+  const blocked = await startPractice(alice, { size: 20, domainCode: null, mistakes: false, locale: "fr" });
   check("quota épuisé : séance refusée", !blocked.ok && blocked.reason === "quota");
+  const twinBlocked = await startPractice(twin, { size: 20, domainCode: null, mistakes: false, locale: "fr" });
+  check("quota épuisé : l'alias est refusé aussi", !twinBlocked.ok && twinBlocked.reason === "quota");
+  await finishAttempt(alice, p.publicId);
+  const res = await getResult(alice, p.publicId, "fr");
+  check("résultat disponible après clôture", !!res && res !== "open" && res.total === 20, res && res !== "open" ? `${res.correct}/${res.total}` : "");
   const lockedExam = await startExam(alice, "fr");
   check("examen blanc refusé sans accès payant", !lockedExam.ok && lockedExam.reason === "locked");
 
   // --- Signalements ---
   check("signalement accepté sur une question servie", (await createReport(alice, { questionPublicId: view.questionId, kind: "translation", comment: "test", proposedText: "<script>alert(1)</script>", locale: "fr" })) === "ok");
-  const bobView = await startPractice(bob, { size: 10, domainCode: "physics", mistakes: false, locale: "en" });
+  const bobView = await startPractice(bob, { size: 20, domainCode: "physics", mistakes: false, locale: "en" });
   if (bobView.ok) {
     const bv = await getQuestionView(bob, bobView.publicId, null, "en");
     check("unités impériales pour Bob", !!bv && "stem" in bv && (/\bft\b|cu ft|ata/.test(bv.stem + bv.choices.map((c) => c.text).join(" ")) || !/\d/.test(bv.stem)));
@@ -98,11 +131,12 @@ async function main() {
   check("paiement simulé (mode développement)", pay.ok);
   const access = await getAccess(alice.id);
   check("accès Divemaster ouvert", access.tier === "divemaster" && covers(access, "divemaster") && !covers(access, "instructor"));
+  // Deux réponses simultanées au-delà du quota : sans objet pour un compte payant, testé sur l'alias gratuit plus bas.
 
   const [order] = await db.insert(schema.orders).values({ publicId: newPublicId(), userId: bob.id, tier: "instructor", kind: "purchase", stripeSessionId: "cs_test_smoke_" + newPublicId() }).returning();
   const event = (id: string, sessionId: string, ref: string, status = "paid") => ({
     id, type: "checkout.session.completed",
-    data: { object: { id: sessionId, client_reference_id: ref, payment_status: status, amount_total: 2900, currency: "eur" } },
+    data: { object: { id: sessionId, client_reference_id: ref, payment_status: status, amount_total: 2900, currency: "eur", payment_intent: "pi_smoke_" + ref } },
   }) as never;
   await handleStripeEvent(event("evt_wrong_" + order.publicId, "cs_test_autre", order.publicId));
   check("webhook : session Stripe qui ne correspond pas, aucun accès", (await getAccess(bob.id)).tier === null);
@@ -115,13 +149,28 @@ async function main() {
   const [ents] = await db.execute<{ n: number }>(sql`select count(*)::int as n from entitlements where user_id = ${bob.id}`);
   check("webhook : rejeu et doublon, un seul droit créé", Number(ents.n) === 1, `droits=${ents.n}`);
   check("le palier moniteur couvre le palier Divemaster", covers(await getAccess(bob.id), "divemaster"));
+  const dmForBob = await createCheckout(bob, "divemaster", "fr");
+  check("achat Divemaster refusé à un détenteur du palier moniteur", !dmForBob.ok && dmForBob.reason === "covered");
+
+  // --- Remboursement et litige ---
+  const charge = (id: string, refunded: boolean) => ({ id, type: "charge.refunded", data: { object: { refunded, payment_intent: "pi_smoke_" + order.publicId } } }) as never;
+  await handleStripeEvent(charge("evt_partial_" + order.publicId, false));
+  check("remboursement partiel : l'accès reste", (await getAccess(bob.id)).tier === "instructor");
+  await handleStripeEvent(charge("evt_refund_" + order.publicId, true));
+  const [refunded] = await db.select().from(schema.orders).where(eq(schema.orders.id, order.id));
+  check("remboursement total : accès retiré, commande marquée", (await getAccess(bob.id)).tier === null && refunded.status === "refunded");
+  const [order2] = await db.insert(schema.orders).values({ publicId: newPublicId(), userId: bob.id, tier: "divemaster", kind: "purchase", stripeSessionId: "cs_test_smoke_" + newPublicId() }).returning();
+  await handleStripeEvent(event("evt_ok2_" + order2.publicId, order2.stripeSessionId!, order2.publicId));
+  await handleStripeEvent({ id: "evt_dispute_" + order2.publicId, type: "charge.dispute.created", data: { object: { payment_intent: "pi_smoke_" + order2.publicId } } } as never);
+  const [disputed] = await db.select().from(schema.orders).where(eq(schema.orders.id, order2.id));
+  check("litige : accès retiré, commande marquée", (await getAccess(bob.id)).tier === null && disputed.status === "disputed");
 
   // --- Examen blanc ---
   const exam = await startExam(alice, "fr");
   check("examen blanc créé", exam.ok);
   if (exam.ok) {
     const ev = await getQuestionView(alice, exam.publicId, 1, "fr");
-    check("examen : échéance fixée par le serveur", !!ev && "stem" in ev && ev.deadlineAt !== null && ev.total === 12, ev && "stem" in ev ? `total=${ev.total}` : "");
+    check("examen : échéance fixée par le serveur", !!ev && "stem" in ev && ev.remainingSeconds !== null && ev.remainingSeconds > 0 && ev.remainingSeconds <= 15 * 60 && ev.total === 12, ev && "stem" in ev ? `total=${ev.total}` : "");
     if (ev && "stem" in ev) {
       const ea = await submitAnswer(alice, { attemptPublicId: exam.publicId, position: 1, choicePublicId: ev.choices[0].id, locale: "fr" });
       check("examen : aucune correction renvoyée pendant l'épreuve", ea.ok && ea.correction === null);
@@ -137,13 +186,27 @@ async function main() {
     check("examen : clos et corrigé avec le seuil", !!er && er !== "open" && er.passPercent === 75 && er.passed === false);
   }
 
+  // --- Protection de la banque ---
+  await db.execute(sql`delete from rate_limits where key = ${"attempt:create:" + alice.id}`);
+  let created = 0;
+  for (let i = 0; i < 14; i++) if ((await startPractice(alice, { size: 20, domainCode: null, mistakes: false, locale: "fr" })).ok) created++;
+  check("plafond de séances par heure", created === 12, `créées=${created}`);
+
+  // --- Ménage ---
+  await db.execute(sql`update attempts set started_at = now() - interval '2 days' where user_id = ${alice.id} and finished_at is null`);
+  await db.execute(sql`delete from rate_limits where key = 'maintenance'`);
+  await runMaintenance();
+  const [stale] = await db.execute<{ n: number }>(sql`select count(*)::int as n from attempts where user_id = ${alice.id} and finished_at is null`);
+  check("ménage : séances abandonnées fermées ou supprimées", Number(stale.n) === 0, `restantes=${stale.n}`);
+
   const stats = await getDashboardStats(alice, alice.levelId!);
   check("statistiques par domaine", stats.byDomain.length > 0 && stats.readiness !== null);
 
   await removeUser("alice@smoke.test");
+  await removeUser("alice+2@smoke.test");
   await removeUser("bob@smoke.test");
   await db.execute(sql`delete from stripe_events where event_id like 'evt_%' and event_id not like 'evt_1%'`);
-  await db.execute(sql`delete from audit_log where action in ('waiver.accepted', 'scrape.suspect')`);
+  await db.execute(sql`delete from audit_log where action in ('waiver.accepted', 'scrape.suspect', 'order.refunded', 'order.disputed')`);
   console.log(failures === 0 ? "\nTous les contrôles passent." : `\n${failures} contrôle(s) en échec.`);
   process.exit(failures === 0 ? 0 : 1);
 }

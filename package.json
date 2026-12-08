@@ -10,8 +10,11 @@
     "db:up": "docker compose --env-file .env.local -f docker-compose.dev.yml up -d",
     "db:push": "node --env-file=.env.local node_modules/.bin/drizzle-kit push --force",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
+    "db:reference": "tsx --env-file=.env.local scripts/reference.ts",
+    "questions:import": "tsx --env-file=.env.local scripts/import-questions.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run test:smoke",
     "test:smoke": "tsx --conditions=react-server --env-file=.env.local scripts/smoke.ts"
   },
   "dependencies": {

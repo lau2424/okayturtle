@@ -1,45 +1,27 @@
 // Données de démonstration pour le développement. À ne pas lancer en production.
-import { randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { sql } from "drizzle-orm";
 import * as schema from "../src/lib/db/schema";
 import { mockQuestions } from "./mock-questions";
+import { FEDERATIONS, ensureReference, pid } from "./reference-data";
 
 if (process.env.NODE_ENV === "production") throw new Error("Seed de démonstration interdit en production");
 
-const pid = () => randomBytes(16).toString("base64url");
 const client = postgres(process.env.DATABASE_URL!, { max: 1 });
 const db = drizzle({ client, schema });
 
-const FEDERATIONS: [string, string, string, string][] = [
-  ["padi", "PADI", "International", "metric"],
-  ["ssi", "SSI", "International", "metric"],
-  ["naui", "NAUI", "International", "imperial"],
-  ["sdi", "SDI", "International", "metric"],
-  ["raid", "RAID", "International", "metric"],
-  ["cmas", "CMAS", "International", "metric"],
-  ["ffessm", "FFESSM", "France", "metric"],
-  ["fsgt", "FSGT", "France", "metric"],
-  ["bsac", "BSAC", "United Kingdom", "metric"],
-  ["vdst", "VDST", "Deutschland", "metric"],
-  ["fipsas", "FIPSAS", "Italia", "metric"],
-  ["fedas", "FEDAS", "España", "metric"],
-  ["lifras", "LIFRAS", "Belgique", "metric"],
-  ["nelos", "NELOS", "België", "metric"],
-];
-
-const DOMAINS: [string, boolean][] = [
-  ["physics", true],
-  ["physiology", true],
-  ["decompression", true],
-  ["equipment", false],
-  ["environment", false],
-  ["skills", false],
-  ["standards", false],
-];
-
 async function main() {
+  // Garde-fous : ce script efface toute la base. Il refuse tout ce qui ne ressemble pas à un poste de développement.
+  const host = new URL(process.env.DATABASE_URL!).hostname;
+  if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host)) {
+    throw new Error(`Seed refusé : la base visée (${host}) n'est pas locale.`);
+  }
+  const [real] = await db.execute<{ n: number }>(sql`
+    select (select count(*) from orders where stripe_session_id is not null and stripe_session_id not like 'cs_test_%')::int as n
+  `).catch(() => [{ n: 0 }]);
+  if (Number(real?.n ?? 0) > 0) throw new Error("Seed refusé : cette base contient de vraies commandes.");
+
   await db.execute(sql`
     truncate table attempt_questions, attempts, reports, question_scopes, choice_texts, choices,
       question_texts, question_variants, questions, exam_format_domains, exam_formats,
@@ -47,47 +29,24 @@ async function main() {
       domains, audit_log, rate_limits restart identity cascade
   `);
 
-  const domainIds = new Map<string, number>();
-  for (const [i, [code, safety]] of DOMAINS.entries()) {
-    const [d] = await db.insert(schema.domains).values({ code, safety, position: i }).returning();
-    domainIds.set(code, d.id);
-  }
+  const { domainIds, levels } = await ensureReference(db);
+  const levelIds = levels.map((l) => l.id);
 
-  // Les noms de niveaux et les formats ci-dessous sont des valeurs de démonstration.
-  // Les vraies valeurs viendront des documents du porteur du projet (docs/04).
-  const levelIds: number[] = [];
-  for (const [code, name, scope, units] of FEDERATIONS) {
-    const [fed] = await db
-      .insert(schema.federations)
-      .values({ publicId: pid(), code, name, scope, defaultUnits: units })
+  // Formats de démonstration : les vraies valeurs viendront des documents du porteur du projet (docs/04).
+  for (const level of levels) {
+    const perDomain = level.tier === "divemaster" ? 2 : 3;
+    const [format] = await db
+      .insert(schema.examFormats)
+      .values({
+        levelId: level.id,
+        durationMinutes: level.tier === "divemaster" ? 15 : 25,
+        passPercent: 75,
+        source: "Valeurs de démonstration, non officielles",
+        isDemo: true,
+      })
       .returning();
-    for (const tier of ["divemaster", "instructor"] as const) {
-      const [level] = await db
-        .insert(schema.levels)
-        .values({
-          publicId: pid(),
-          federationId: fed.id,
-          name: tier === "divemaster" ? "Divemaster level (demo)" : "Instructor level (demo)",
-          tier,
-        })
-        .returning();
-      levelIds.push(level.id);
-      const perDomain = tier === "divemaster" ? 2 : 3;
-      const [format] = await db
-        .insert(schema.examFormats)
-        .values({
-          levelId: level.id,
-          durationMinutes: tier === "divemaster" ? 15 : 25,
-          passPercent: 75,
-          source: "Valeurs de démonstration, non officielles",
-          isDemo: true,
-        })
-        .returning();
-      for (const code of ["physics", "physiology", "decompression", "equipment", "environment", "skills"]) {
-        await db
-          .insert(schema.examFormatDomains)
-          .values({ formatId: format.id, domainId: domainIds.get(code)!, questionCount: perDomain });
-      }
+    for (const code of ["physics", "physiology", "decompression", "equipment", "environment", "skills"]) {
+      await db.insert(schema.examFormatDomains).values({ formatId: format.id, domainId: domainIds.get(code)!, questionCount: perDomain });
     }
   }
 

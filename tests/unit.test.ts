@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isPassed, percent } from "../src/lib/scoring";
 import { dirOf, isLocale, pickLocale } from "../src/lib/i18n/config";
+import { canonicalEmail } from "../src/lib/canonical-email";
 import { mockQuestions } from "../scripts/mock-questions";
 import en from "../src/lib/i18n/dictionaries/en.json";
 import fr from "../src/lib/i18n/dictionaries/fr.json";
@@ -84,5 +85,14 @@ describe("questions de démonstration", () => {
   });
   it("aucune mauvaise réponse n'est numériquement égale à la bonne", () => {
     for (const q of calc) for (const v of q.variants) for (let i = 1; i < 4; i++) expect(first(v.en.c[i])).not.toBe(first(v.en.c[0]));
+  });
+});
+
+describe("adresse canonique", () => {
+  it("retire les alias et normalise Gmail", () => {
+    expect(canonicalEmail("Jean.Dupont+promo@Gmail.com")).toBe("jeandupont@gmail.com");
+    expect(canonicalEmail("a.b+x@googlemail.com")).toBe("ab@gmail.com");
+    expect(canonicalEmail("jean.dupont+1@example.org")).toBe("jean.dupont@example.org");
+    expect(canonicalEmail(" Plongeur@Example.org ")).toBe("plongeur@example.org");
   });
 });
