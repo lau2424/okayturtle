@@ -84,5 +84,13 @@ Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2
 | 46 | Mascotte et pictogrammes : première version dessinée en SVG dans le code, à juger. Logo à créer | 18 |
 | 47 | Traduction de l'interface dans les neuf langues hors anglais et français | 07 |
 | 48 | Sauvegardes chiffrées externes et durcissement du VPS : à mettre en place | 09, 13 |
-| 49 | Récapitulatif partageable et export des données personnelles : pas encore développés | 03, 08 |
-| 50 | Alerte e-mail à chaque connexion admin : pas encore développée (la connexion est journalisée) | 13 |
+| 49 | Export des données personnelles : fait le 2026-12-08. Récapitulatif partageable : pas encore développé | 03, 08 |
+| 50 | Résolu le 2026-12-08 : e-mail envoyé aux administrateurs à chaque connexion admin (à vérifier avec un vrai compte Resend) | 13 |
+| 51 | Résolu le 2026-12-08 : 12 séances par heure et 300 questions servies par jour et par compte | 13 |
+| 52 | Résolu le 2026-12-08 : examen blanc réservé aux comptes payants | 03, 11 |
+| 53 | Résolu le 2026-12-08 : un achat ouvre toutes les fédérations du palier | 11 |
+| 54 | Prix de la prolongation : tant qu'aucun prix réduit n'est configuré dans Stripe, la prolongation est au tarif normal et la page des tarifs le dit | 11 |
+| 55 | Pages légales : projets rédigés à partir de docs/12, non relus. Droit applicable et durées de conservation laissés « à définir ». Identité de l'éditeur à saisir (variables LEGAL_*). Décidé le 2026-12-08 : projets gardés avec bandeau, et la vente n'est pas bloquée si l'identité manque | 12 |
+| 56 | Noms réels des niveaux par fédération : les noms installés par le référentiel sont provisoires | 04 |
+| 57 | Résolu le 2026-12-08 : boutons principaux en terracotta foncé #B84A36 | 18 |
+| 58 | Résolu le 2026-12-08 : à la suppression du compte, les réponses sont gardées sous forme anonyme | 12 |

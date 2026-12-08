@@ -7,3 +7,4 @@ sources
 docs
 tests
 *.log
+backups

@@ -62,3 +62,22 @@ node scripts/e2e.mjs <journal du serveur de dev> [dossier de captures]   # parco
 Caddy (HTTPS), l'application, PostgreSQL sur un réseau interne sans port publié.
 Migrations : `docker compose run --rm migrate`.
 La checklist de `docs/13-securite.md` est à cocher avant toute mise en ligne.
+
+## Commandes utiles
+
+| Commande | Rôle |
+|---|---|
+| `npm run check` | Typage, lint, tests unitaires et test d'intégration, d'un seul coup |
+| `npm run db:reference` | Installe fédérations, domaines et niveaux sans rien effacer. À lancer une fois sur une base neuve, y compris en production |
+| `npm run db:seed` | Efface tout et installe les données de démonstration. Refuse toute base non locale |
+| `npm run questions:import -- lot.json` | Contrôle un lot de questions. Ajouter `--apply` pour l'importer en brouillon (format dans `docs/06-pipeline-questions.md`) |
+| `node scripts/make-icons.mjs` | Régénère les icônes PNG à partir de `public/icons/icon.svg` |
+| `./scripts/backup.sh` | Sauvegarde la base de production (à planifier sur le serveur, et à copier ailleurs) |
+
+## Avant d'ouvrir les ventes
+
+- Renseigner l'identité de l'éditeur (`LEGAL_*` dans `.env`). Sans elle, les pages légales affichent « à compléter » : rien ne bloque la vente.
+- Faire relire les pages légales, puis poser `LEGAL_REVIEWED=1`.
+- Dans Stripe, envoyer au webhook : `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.refunded`, `charge.dispute.created`.
+- Importer et valider de vraies questions : celles de démonstration ne sont jamais servies en production.
+- Saisir les vrais formats d'examen dans l'admin et décocher « démonstration ».

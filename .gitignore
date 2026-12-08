@@ -43,3 +43,6 @@ next-env.d.ts
 # Documents sources : jamais versionnés, jamais servis
 sources/
 !.env.example
+
+# Sauvegardes de la base : jamais versionnées
+backups/

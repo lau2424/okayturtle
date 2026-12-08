@@ -47,3 +47,40 @@ Les questions de standards suivent la même chaîne, avec deux règles en plus :
 
 - **Erreur de fond.** La question passe en file d'attente admin. Si elle touche à la sécurité, elle est masquée jusqu'à décision.
 - **Traduction incorrecte.** Le candidat peut proposer une correction. Elle n'est jamais publiée sans acceptation par l'admin.
+
+## Format du fichier d'import
+
+Un lot est un fichier JSON contenant un tableau de questions. Le fichier reste hors du dépôt, comme les sources.
+
+```json
+[
+  {
+    "key": "phys-0001",
+    "domain": "physics",
+    "safety": true,
+    "calc": false,
+    "difficulty": 2,
+    "source": "nom-du-fichier.pdf, p. 12",
+    "tiers": ["divemaster", "instructor"],
+    "federations": ["padi", "ssi"],
+    "variants": [
+      {
+        "units": "any",
+        "texts": {
+          "en": { "stem": "…", "choices": ["bonne réponse", "…", "…", "…"], "explanation": "…" },
+          "fr": { "stem": "…", "choices": ["bonne réponse", "…", "…", "…"], "explanation": "…" }
+        }
+      }
+    ]
+  }
+]
+```
+
+- `key` : identifiant stable de la question. Une clé déjà importée est ignorée.
+- `domain` : `physics`, `physiology`, `decompression`, `equipment`, `environment`, `skills` ou `standards`.
+- `federations` : facultatif. Absent, la question vaut pour toutes les fédérations des paliers cités.
+- `variants` : une seule variante `any`, ou deux variantes `metric` et `imperial`. Une question de calcul existe toujours dans les deux systèmes.
+- La **première** proposition est la bonne réponse. L'ordre est mélangé à l'affichage.
+- Le texte anglais est obligatoire.
+
+Commandes : `npm run questions:import -- lot.json` contrôle le fichier sans rien écrire. Avec `--apply`, les questions sont créées en **brouillon** et ne sont servies qu'après validation dans l'admin.
