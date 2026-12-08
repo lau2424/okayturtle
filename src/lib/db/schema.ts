@@ -76,6 +76,8 @@ export const questions = pgTable("questions", {
   version: integer("version").notNull().default(1),
   sourceRef: text("source_ref").notNull().default(""), // jamais envoyé au client
   isMock: boolean("is_mock").notNull().default(false),
+  // Clé stable du fichier d'import : empêche d'importer deux fois la même question.
+  importKey: text("import_key").unique(),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -235,6 +237,8 @@ export const reports = pgTable("reports", {
   publicId: text("public_id").notNull().unique(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   questionId: integer("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
+  // Variante servie au candidat : permet d'appliquer une correction de traduction au bon texte.
+  variantId: integer("variant_id").references(() => questionVariants.id, { onDelete: "set null" }),
   locale: text("locale").notNull(),
   kind: text("kind").notNull(), // content | translation
   comment: text("comment").notNull().default(""),
