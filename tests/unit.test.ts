@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { isPassed, percent } from "../src/lib/scoring";
+import { dirOf, isLocale, pickLocale } from "../src/lib/i18n/config";
+import { mockQuestions } from "../scripts/mock-questions";
+import en from "../src/lib/i18n/dictionaries/en.json";
+import fr from "../src/lib/i18n/dictionaries/fr.json";
+
+describe("score", () => {
+  it("arrondit le pourcentage", () => {
+    expect(percent(9, 12)).toBe(75);
+    expect(percent(2, 3)).toBe(67);
+    expect(percent(0, 0)).toBe(0);
+  });
+  it("applique le seuil de réussite", () => {
+    expect(isPassed(9, 12, 75)).toBe(true);
+    expect(isPassed(8, 12, 75)).toBe(false);
+  });
+});
+
+describe("langues", () => {
+  it("choisit la langue du navigateur parmi les onze", () => {
+    expect(pickLocale("fr-FR,fr;q=0.9,en;q=0.8")).toBe("fr");
+    expect(pickLocale("sv-SE,sv;q=0.9")).toBe("en");
+    expect(pickLocale("en;q=0.5,ar;q=0.9")).toBe("ar");
+    expect(pickLocale(null)).toBe("en");
+  });
+  it("rejette une langue inconnue et marque l'arabe de droite à gauche", () => {
+    expect(isLocale("xx")).toBe(false);
+    expect(dirOf("ar")).toBe("rtl");
+    expect(dirOf("ja")).toBe("ltr");
+  });
+  it("le dictionnaire français couvre toutes les clés anglaises", () => {
+    for (const [section, keys] of Object.entries(en)) {
+      for (const key of Object.keys(keys)) {
+        expect((fr as Record<string, Record<string, string>>)[section]?.[key], `${section}.${key}`).toBeTruthy();
+      }
+    }
+  });
+});
+
+// Tout calcul chiffré est vérifié par un script, pas seulement relu.
+describe("questions de démonstration", () => {
+  const first = (text: string) => Number(text.replace(",", ".").match(/[\d.]+/)![0]);
+  const absolute = (depth: number, units: string) => depth / (units === "metric" ? 10 : 33) + 1;
+  const depthOf = (stem: string) => Number(stem.match(/(\d+) (m|ft)\b/)![1]);
+  const calc = mockQuestions.filter((q) => q.calc);
+
+  it("chaque question a 4 propositions distinctes dans chaque langue", () => {
+    for (const q of mockQuestions) {
+      for (const v of q.variants) {
+        for (const lang of ["en", "fr"] as const) {
+          expect(new Set(v[lang].c).size, v[lang].s).toBe(4);
+          expect(v[lang].e.length).toBeGreaterThan(40);
+        }
+      }
+    }
+  });
+
+  it("chaque question de calcul existe en métrique et en impérial", () => {
+    expect(calc.length).toBe(4);
+    for (const q of calc) expect(q.variants.map((v) => v.units).sort()).toEqual(["imperial", "metric"]);
+  });
+
+  it("pression absolue", () => {
+    for (const v of calc[0].variants) expect(first(v.en.c[0])).toBeCloseTo(absolute(depthOf(v.en.s), v.units), 5);
+  });
+  it("loi de Boyle : volume en profondeur", () => {
+    for (const v of calc[1].variants) {
+      const surface = first(v.en.s);
+      expect(first(v.en.c[0])).toBeCloseTo(surface / absolute(depthOf(v.en.s), v.units), 5);
+    }
+  });
+  it("consommation en profondeur", () => {
+    for (const v of calc[2].variants) {
+      const surface = first(v.en.s);
+      expect(first(v.en.c[0])).toBeCloseTo(surface * absolute(depthOf(v.en.s), v.units), 5);
+    }
+  });
+  it("pression partielle d'oxygène", () => {
+    for (const v of calc[3].variants) expect(first(v.en.c[0])).toBeCloseTo(0.21 * absolute(depthOf(v.en.s), v.units), 5);
+  });
+  it("les valeurs françaises sont identiques aux valeurs anglaises", () => {
+    for (const q of calc) for (const v of q.variants) for (let i = 0; i < 4; i++) expect(first(v.fr.c[i])).toBe(first(v.en.c[i]));
+  });
+  it("aucune mauvaise réponse n'est numériquement égale à la bonne", () => {
+    for (const q of calc) for (const v of q.variants) for (let i = 1; i < 4; i++) expect(first(v.en.c[i])).not.toBe(first(v.en.c[0]));
+  });
+});
