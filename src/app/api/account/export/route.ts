@@ -35,13 +35,21 @@ export async function GET() {
     .from(schema.reports)
     .where(eq(schema.reports.userId, user.id));
 
+  // Fiche du centre géré par ce compte, s'il y en a un.
+  const [center] = await db
+    .select({
+      name: schema.diveCenters.name, country: schema.diveCenters.country, vatNumber: schema.diveCenters.vatNumber, website: schema.diveCenters.website,
+      emailLanguage: schema.diveCenters.emailLocale, status: schema.diveCenters.status, createdAt: schema.diveCenters.createdAt,
+    })
+    .from(schema.diveCenters)
+    .where(eq(schema.diveCenters.managerUserId, user.id));
   const [me] = await db.select().from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
   const profile = {
     firstName: me?.firstName ?? null, ageRange: me?.ageRange ?? null, country: me?.country ?? null, examMonth: me?.examMonth ?? null,
     trainingCenter: me?.trainingCenter ?? null, howYouFoundUs: me?.referral ?? null, diveCount: me?.diveCount ?? null, goal: me?.goal ?? null,
     marketingEmailsAcceptedAt: me?.marketingOptInAt ?? null,
   };
-  const body = JSON.stringify({ exportedAt: new Date().toISOString(), account: { email: user.email, language: user.locale, units: user.units }, profile, access, orders, sessions: attempts, reports }, null, 2);
+  const body = JSON.stringify({ exportedAt: new Date().toISOString(), account: { email: user.email, language: user.locale, units: user.units }, profile, access, orders, sessions: attempts, reports, diveCenter: center ?? null }, null, 2);
   return new NextResponse(body, {
     headers: {
       "Content-Type": "application/json; charset=utf-8",

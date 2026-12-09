@@ -12,7 +12,8 @@
     "logout": "Déconnexion",
     "start": "Commencer gratuitement",
     "language": "Langue",
-    "soon": "bientôt"
+    "soon": "bientôt",
+    "center": "Centre"
   },
   "home": {
     "title": "Réussis ta théorie de plongeur pro. Sans narcose.",
@@ -236,7 +237,11 @@
     "deleteTitle": "Supprimer mon compte",
     "deleteHint": "Cela efface ton adresse, ton accès et ton historique personnel. Tes réponses sont gardées sous forme anonyme pour les statistiques des questions. C'est définitif.",
     "deleteCta": "Supprimer mon compte",
-    "deleteConfirm": "Tape DELETE pour confirmer"
+    "deleteConfirm": "Tape DELETE pour confirmer",
+    "centerTitle": "Centre de plongée",
+    "centerOpen": "Ouvrir mon espace centre",
+    "centerInvite": "Tu gères un centre de plongée ? Crée un espace centre",
+    "deleteCenter": "Ferme ton espace centre avant de supprimer ton compte."
   },
   "domains": {
     "physics": "Physique",
@@ -251,7 +256,8 @@
     "independent": "Okay Turtle est un outil d'entraînement indépendant. Il n'est ni affilié aux fédérations citées, ni approuvé par elles. Il ne remplace ni ta formation, ni ton formateur, ni les documents officiels.",
     "terms": "Conditions",
     "privacy": "Confidentialité",
-    "imprint": "Mentions légales"
+    "imprint": "Mentions légales",
+    "centers": "Centres de plongée"
   },
   "errors": {
     "generic": "Quelque chose s'est mal passé. Réessaie.",
@@ -294,5 +300,51 @@
       "100-500": "100 à 500",
       "500+": "Plus de 500"
     }
+  },
+  "center": {
+    "title": "Espace centre",
+    "introTitle": "Tu gères un centre de plongée ?",
+    "intro": "Achète des accès de 30 jours pour tes élèves, moins chers par élève quand tu en prends plus. Tes élèves activent leur accès depuis un e-mail, et tu suis leur progression s'ils sont d'accord.",
+    "loginFirst": "Connecte-toi ou crée ton compte d'abord, puis renseigne ton centre.",
+    "loginCta": "Continuer",
+    "adminRefused": "Une adresse d'administrateur ne peut pas gérer un centre. Utilise une autre adresse.",
+    "applyTitle": "Créer ton espace centre",
+    "applyHint": "Nous vérifions chaque centre avant qu'il puisse acheter des accès. Tu reçois un e-mail dès que c'est fait.",
+    "name": "Nom du centre",
+    "country": "Pays",
+    "vat": "Numéro de TVA (facultatif)",
+    "website": "Site web (facultatif)",
+    "emailLocale": "Langue par défaut des e-mails à tes élèves",
+    "terms": "J'accepte les conditions des centres",
+    "termsLink": "Lire les conditions des centres",
+    "submit": "Envoyer ma demande",
+    "resubmit": "Envoyer une nouvelle demande",
+    "pendingTitle": "Ton espace centre est en cours de vérification",
+    "pending": "Tu reçois un e-mail dès qu'il est validé. Compte en général moins de deux jours ouvrés.",
+    "refusedTitle": "Ton espace centre n'a pas été validé",
+    "refused": "Tu peux corriger tes informations et envoyer une nouvelle demande.",
+    "suspendedTitle": "Ton espace centre est suspendu",
+    "suspended": "Tu ne peux pour l'instant ni acheter d'accès ni inviter d'élèves. Les accès déjà ouverts à tes élèves restent valables. Écris-nous si tu penses que c'est une erreur.",
+    "closedTitle": "Ton espace centre est fermé",
+    "closed": "Cet espace centre est fermé définitivement. Écris-nous si tu veux en ouvrir un nouveau.",
+    "reason": "Motif :",
+    "stockTitle": "Accès",
+    "tier": "Palier",
+    "stock": "En stock",
+    "available": "Disponibles",
+    "buy": "Acheter des accès",
+    "invite": "Inviter des élèves",
+    "soon": "Bientôt",
+    "closeTitle": "Fermer l'espace centre",
+    "closeHint": "La fermeture est définitive. Les accès non utilisés sont perdus. Les accès déjà ouverts à tes élèves restent valables.",
+    "closeConfirm": "Tape CLOSE pour confirmer",
+    "closeCta": "Fermer l'espace centre",
+    "errName": "Indique le nom du centre (2 à 80 caractères).",
+    "errCountry": "Choisis un pays.",
+    "errVat": "Ce numéro de TVA ne semble pas correct.",
+    "errWebsite": "Indique une adresse web complète, qui commence par https://",
+    "errTerms": "Accepte les conditions des centres pour continuer.",
+    "errExists": "Ce compte a déjà un espace centre.",
+    "errLimited": "Trop d'essais. Réessaie dans une heure."
   }
 }

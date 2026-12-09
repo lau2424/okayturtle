@@ -31,7 +31,7 @@ export function PreferencesForm({ lang, units, labels }: { lang: string; units: 
   );
 }
 
-export function DeleteForm({ lang, labels }: { lang: string; labels: { hint: string; confirm: string; cta: string; error: string } }) {
+export function DeleteForm({ lang, labels }: { lang: string; labels: { hint: string; confirm: string; cta: string; error: string; center: string } }) {
   const [state, action, pending] = useActionState<FormState, FormData>(deleteAccountAction, null);
   return (
     <form action={action} className="stack">
@@ -41,7 +41,7 @@ export function DeleteForm({ lang, labels }: { lang: string; labels: { hint: str
         <label className="label" htmlFor="confirm">{labels.confirm}</label>
         <input className="field" id="confirm" name="confirm" autoComplete="off" dir="ltr" />
       </div>
-      {state?.error && <p className="notice notice-warn" role="alert">{state.error === "confirm" ? labels.confirm : labels.error}</p>}
+      {state?.error && <p className="notice notice-warn" role="alert">{state.error === "confirm" ? labels.confirm : state.error === "center" ? labels.center : labels.error}</p>}
       <button className="btn btn-light" type="submit" disabled={pending}>{labels.cta}</button>
     </form>
   );

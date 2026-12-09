@@ -2,7 +2,7 @@ import "server-only";
 import { ACCESS_DAYS, legalIdentity } from "./config";
 import { OFFERS } from "./offers";
 
-export const LEGAL_DOCS = ["terms", "privacy", "imprint"] as const;
+export const LEGAL_DOCS = ["terms", "privacy", "imprint", "centers"] as const;
 export type LegalDoc = (typeof LEGAL_DOCS)[number];
 type Section = { h: string; p: string[] };
 export type LegalPage = { title: string; draft: string; sections: Section[] };
@@ -24,6 +24,71 @@ export function getLegal(doc: LegalDoc, lang: string): LegalPage {
   const draft = fr
     ? "Projet de texte, pas encore relu par un juriste. Il peut changer avant l'ouverture des ventes."
     : "Draft text, not yet reviewed by a lawyer. It may change before sales open.";
+
+  if (doc === "centers") {
+    // Conditions des centres de plongée (vente entre professionnels), d'après docs/21-offre-centres.md.
+    return {
+      title: fr ? "Conditions des centres de plongée" : "Dive center terms",
+      draft,
+      sections: [
+        {
+          h: fr ? "Objet" : "Purpose",
+          p: [
+            fr
+              ? `Ces conditions s'appliquent aux centres de plongée qui achètent des accès Okay Turtle pour leurs élèves, auprès de ${company}. Elles concernent une vente entre professionnels.`
+              : `These terms apply to dive centers that buy Okay Turtle access for their students from ${company}. They govern a sale between businesses.`,
+          ],
+        },
+        {
+          h: fr ? "Espace centre" : "Center space",
+          p: fr
+            ? [
+                "L'espace centre est rattaché au compte de son gérant. Il est ouvert après vérification du centre par Okay Turtle, qui peut refuser une demande.",
+                "Okay Turtle peut suspendre un espace centre en cas d'usage contraire à ces conditions. Les accès déjà ouverts aux élèves restent valables.",
+              ]
+            : [
+                "The center space belongs to its manager's account. It opens once Okay Turtle has checked the center, and Okay Turtle may refuse a request.",
+                "Okay Turtle may suspend a center space that is used against these terms. Access already given to students stays valid.",
+              ],
+        },
+        {
+          h: fr ? "Accès et lots" : "Access passes and packs",
+          p: fr
+            ? [
+                `Une unité donne ${ACCESS_DAYS} jours d'accès à un élève. Les unités s'achètent par lots, à un prix hors taxe dégressif affiché avant le paiement.`,
+                "Une unité n'est utilisée que lorsque l'élève active son accès. Les unités non utilisées expirent 12 mois après le paiement.",
+                "Les unités sont réservées aux élèves du centre. Il est interdit de les revendre.",
+              ]
+            : [
+                `One unit gives a student ${ACCESS_DAYS} days of access. Units are sold in packs, at a tax-exclusive price per unit that falls with the pack size and is shown before payment.`,
+                "A unit is only used when the student activates their access. Unused units expire 12 months after payment.",
+                "Units are for the center's own students. Reselling them is forbidden.",
+              ],
+        },
+        {
+          h: fr ? "Remboursement" : "Refunds",
+          p: [
+            fr
+              ? "Pendant 14 jours après le paiement, le centre peut demander le remboursement des unités d'un lot qui n'ont jamais été utilisées, au prix payé par unité. Les unités utilisées ne sont pas remboursées."
+              : "For 14 days after payment, the center may ask for a refund of the units of a pack that were never used, at the price paid per unit. Used units are not refunded.",
+          ],
+        },
+        {
+          h: fr ? "Données des élèves" : "Students' data",
+          p: [
+            fr
+              ? "Le centre ne voit la progression d'un élève que si celui-ci l'accepte, et plus du tout dès qu'il retire son accord. Le centre n'utilise les adresses de ses élèves que pour les inviter."
+              : "The center only sees a student's progress if the student agrees, and no longer once they withdraw their consent. The center only uses its students' addresses to invite them.",
+          ],
+        },
+        {
+          h: fr ? "Droit applicable" : "Governing law",
+          p: [fr ? "À définir avant l'ouverture des ventes." : "To be defined before sales open."],
+        },
+        { h: "Contact", p: [email] },
+      ],
+    };
+  }
 
   if (doc === "imprint") {
     return {

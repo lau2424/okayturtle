@@ -16,6 +16,7 @@
     "questions:import": "tsx --env-file=.env.local scripts/import-questions.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "e2e:centers": "node --env-file=.env.local scripts/e2e-centers.mjs",
     "check": "npm run typecheck && npm run lint && npm run test && npm run test:smoke",
     "test:smoke": "tsx --conditions=react-server --env-file=.env.local scripts/smoke.ts && tsx --conditions=react-server --env-file=.env.local scripts/smoke-centers.ts"
   },

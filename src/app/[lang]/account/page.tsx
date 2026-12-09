@@ -8,6 +8,7 @@ import { DeleteForm, PreferencesForm } from "@/components/AccountForms";
 import { ProfileForm } from "@/components/ProfileForm";
 import { getProfile, profileLabels } from "@/lib/dal/profile";
 import { countryOptions } from "@/lib/profile";
+import { getMyCenter } from "@/lib/dal/centers";
 
 export default async function AccountPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ saved?: string }> }) {
   const { lang, t } = await pageContext(params);
@@ -15,6 +16,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
   const [level, access] = await Promise.all([getLevelSummary(user.levelId), getAccess(user.id)]);
   const { saved } = await searchParams;
   const profile = await getProfile(user);
+  const center = await getMyCenter(user.id);
 
   return (
     <section className="shell narrow stack-lg pt-2">
@@ -31,6 +33,14 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           <span className="label">{t.account.access}</span>
           {access.tier && access.endsAt ? `${t.account.until.replace("{tier}", access.tier === "instructor" ? t.pricing.instructor : t.pricing.dm)} ${formatDate(access.endsAt, lang)}` : t.account.none}{" "}
           <Link className="link" href={`/${lang}/pricing`}>{t.nav.pricing}</Link>
+        </p>
+      </div>
+      <div className="card card-flat stack">
+        <h2 className="text-2xl">{t.account.centerTitle}</h2>
+        <p>
+          {center && center.status !== "closed"
+            ? <Link className="link" href={`/${lang}/center`}>{t.account.centerOpen} · {center.name}</Link>
+            : <Link className="link" href={`/${lang}/center`}>{t.account.centerInvite}</Link>}
         </p>
       </div>
       <div className="card card-sky">
@@ -52,7 +62,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
       </div>
       <div className="card card-flat stack">
         <h2 className="text-2xl">{t.account.deleteTitle}</h2>
-        <DeleteForm lang={lang} labels={{ hint: t.account.deleteHint, confirm: t.account.deleteConfirm, cta: t.account.deleteCta, error: t.errors.generic }} />
+        <DeleteForm lang={lang} labels={{ hint: t.account.deleteHint, confirm: t.account.deleteConfirm, cta: t.account.deleteCta, error: t.errors.generic, center: t.account.deleteCenter }} />
       </div>
     </section>
   );

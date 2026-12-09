@@ -4,6 +4,7 @@ import { db, schema } from "../db";
 import { audit } from "../audit";
 import { requireAdmin } from "./auth";
 import { openEntitlement } from "./entitlements";
+import { suspendCentersOfBlockedUser } from "./center-decisions";
 
 // Chaque fonction vérifie elle-même le rôle admin : aucune ne fait confiance à l'appelant.
 
@@ -327,7 +328,11 @@ export async function setUserBlocked(userPublicId: string, blocked: boolean) {
   const [u] = await db.select().from(schema.users).where(eq(schema.users.publicId, userPublicId)).limit(1);
   if (!u || u.id === admin.id) return;
   await db.update(schema.users).set({ blocked }).where(eq(schema.users.id, u.id));
-  if (blocked) await db.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
+  if (blocked) {
+    await db.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
+    // Un gérant bloqué ne peut plus agir pour son centre : le centre est suspendu (règle 41 de docs/21).
+    await suspendCentersOfBlockedUser(u.id);
+  }
   await audit(admin.id, blocked ? "user.blocked" : "user.unblocked", userPublicId);
 }
 

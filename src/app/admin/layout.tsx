@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const admin = await requireAdmin();
   const links: [string, string][] = [
     ["/admin", "Signalements"], ["/admin/questions", "Questions"], ["/admin/formats", "Formats d'examen"],
-    ["/admin/users", "Utilisateurs"], ["/admin/sales", "Ventes"], ["/admin/journal", "Journal"],
+    ["/admin/users", "Utilisateurs"], ["/admin/centers", "Centres"], ["/admin/sales", "Ventes"], ["/admin/journal", "Journal"],
   ];
   return (
     <html lang="fr" className={`${display.variable} ${body.variable}`}>

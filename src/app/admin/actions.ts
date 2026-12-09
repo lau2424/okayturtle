@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/dal/auth";
 import {
   applyReportProposal, grantAccess, resolveReport, saveFormat, saveQuestionMeta, saveQuestionText, setCorrectChoice, setQuestionStatus, setUserBlocked,
 } from "@/lib/dal/admin";
+import { decideCenter } from "@/lib/dal/admin-centers";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{16,32}$/);
 
@@ -139,4 +140,17 @@ export async function correctChoiceAction(formData: FormData) {
   const input = z.object({ question: id, choice: id }).safeParse({ question: formData.get("question"), choice: formData.get("choice") });
   if (input.success) await setCorrectChoice(input.data.question, input.data.choice);
   back(formData, "/admin/questions");
+}
+
+export async function decideCenterAction(formData: FormData) {
+  await requireAdmin();
+  const input = z
+    .object({
+      center: id,
+      decision: z.enum(["approve", "refuse", "suspend", "reactivate"]),
+      note: z.string().trim().max(500).regex(/^[^<>]*$/),
+    })
+    .safeParse({ center: formData.get("center"), decision: formData.get("decision"), note: String(formData.get("note") ?? "") });
+  if (input.success) await decideCenter(input.data.center, input.data.decision, input.data.note);
+  back(formData, "/admin/centers");
 }

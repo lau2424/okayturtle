@@ -18,6 +18,8 @@ import { profilePending, saveProfile } from "@/lib/dal/profile";
 import { AGE_RANGES, COUNTRIES, DIVE_COUNTS, GOALS, REFERRALS } from "@/lib/profile";
 import { SESSION_COOKIE, canonicalEmail, isAllowedSessionSize, isProd } from "@/lib/config";
 import { hashToken } from "@/lib/ids";
+import { managesOpenCenter } from "@/lib/dal/centers";
+import { NEXT_COOKIE, parseNextTarget } from "@/lib/next-cookie";
 
 const LEVEL_COOKIE = "ot_level";
 const localeSchema = z.enum(locales);
@@ -53,7 +55,13 @@ export async function verifyAction(formData: FormData): Promise<void> {
     if (isLocale(locale)) await db.update(schema.users).set({ locale }).where(eq(schema.users.id, user.id));
   }
   jar.delete(LEVEL_COOKIE);
+  const next = parseNextTarget(jar.get(NEXT_COOKIE)?.value);
+  jar.delete(NEXT_COOKIE);
   if (user?.role === "admin") redirect("/admin");
+  // Visiteur venu de la page des centres, ou gérant qui ne s'entraîne pas lui-même : espace centre.
+  // (user est lu avant l'application du niveau en attente : un niveau tout juste choisi compte aussi.)
+  const noLevel = !user?.levelId && !pending.success;
+  if (user && (next === "center" || (noLevel && (await managesOpenCenter(user.id))))) redirect(`/${locale}/center`);
   // Première connexion : écran de bienvenue facultatif, proposé une seule fois.
   redirect(user && (await profilePending(user.id)) ? `/${locale}/welcome` : `/${locale}/dashboard`);
 }
@@ -230,6 +238,8 @@ export async function deleteAccountAction(_prev: FormState, formData: FormData):
   if (!user) redirect(`/${locale}/login`);
   if (formData.get("confirm") !== "DELETE") return { error: "confirm" };
   if (user.role === "admin") return { error: "generic" };
+  // Un gérant ferme d'abord son espace centre (règle 43 de docs/21).
+  if (await managesOpenCenter(user.id)) return { error: "center" };
   // Les commandes sont conservées sans lien nominatif : obligation comptable (durée à fixer, question ouverte n° 36).
   // Les réponses sont conservées sous forme anonyme : elles restent attachées à une ligne sans adresse,
   // sans langue ni niveau, et servent uniquement aux statistiques par question.

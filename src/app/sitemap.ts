@@ -4,7 +4,7 @@ import { translatedLocales } from "@/lib/i18n/config";
 
 // Seules les langues réellement traduites sont déclarées : les autres afficheraient
 // la même page en anglais, ce qu'un moteur de recherche lit comme du contenu dupliqué.
-const PAGES = ["", "/start", "/pricing", "/legal/terms", "/legal/privacy", "/legal/imprint"];
+const PAGES = ["", "/start", "/pricing", "/legal/terms", "/legal/privacy", "/legal/imprint", "/legal/centers", "/center"];
 
 // Rendu à la demande : l'adresse du site vient de l'environnement du serveur, pas de celui du build.
 export const dynamic = "force-dynamic";

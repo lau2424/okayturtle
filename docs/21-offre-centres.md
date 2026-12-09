@@ -1,6 +1,6 @@
 # 21. Offre centres de plongée : lots d'accès
 
-Spécification d'une fonctionnalité future. Rien n'est développé. Dernière mise à jour : 2026-12-09, après relecture face au code existant.
+Spécification en cours de développement : voir « Avancement » en fin de document. Dernière mise à jour : 2026-12-09, après relecture face au code existant.
 
 Voir la fiche [decisions/021-lots-acces-centres.md](decisions/021-lots-acces-centres.md).
 
@@ -321,3 +321,13 @@ Relecture du 2026-12-09. Ce qu'il faudra changer dans le code actuel pour que la
 | 68 | Plusieurs membres par centre (instructeurs) : à prévoir dans une version suivante ou non |
 | 69 | Prix des lots dans d'autres devises, si la question 10 aboutit à des prix locaux |
 | 70 | Code ou lien de parrainage pour un élève de centre qui achète ensuite lui-même |
+
+## Avancement
+
+| Étape | État | Commit |
+|---|---|---|
+| 0. Préalables | Fait le 2026-12-09 : `openEntitlement` (calcul unique, verrou sur le compte), `entitlements.source`, route `/api/cron/hourly` et service `cron` | Étape 0 |
+| 1. Espace centre | Fait le 2026-12-09 : demande (C1), attente, refus avec nouvelle demande, suspension, fermeture, tableau de bord vide (C3), admin `/admin/centers`, e-mails de décision, conditions des centres (`/legal/centers`), suppression de compte refusée au gérant, export. Pas encore fait : modification du nom par le gérant (C10) | Étape 1 |
+| 2 à 6 | À faire | |
+
+Tests : `npm run check` (dont `scripts/smoke-centers.ts`), et `npm run e2e:centers` avec le serveur de développement lancé (parcours dans un navigateur).

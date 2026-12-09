@@ -7,6 +7,10 @@ import { canonicalEmail } from "../src/lib/config";
 import { openEntitlement } from "../src/lib/dal/entitlements";
 import { getAccess } from "../src/lib/dal/access";
 import { cronAuthorized } from "../src/lib/scheduled";
+import { applyForCenter, closeMyCenter, getMyCenter, managesOpenCenter } from "../src/lib/dal/centers";
+import { applyCenterDecision, suspendCentersOfBlockedUser } from "../src/lib/dal/center-decisions";
+import { runMaintenance } from "../src/lib/maintenance";
+import type { CurrentUser } from "../src/lib/dal/auth";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -22,6 +26,7 @@ async function cleanup() {
   const users = await db.execute<{ id: number }>(sql`select id from users where email like ${PREFIX + "%"}`);
   for (const u of users) {
     const id = Number(u.id);
+    await db.delete(schema.diveCenters).where(eq(schema.diveCenters.managerUserId, id));
     await db.delete(schema.entitlements).where(eq(schema.entitlements.userId, id));
     await db.delete(schema.orders).where(eq(schema.orders.userId, id));
     await db.delete(schema.users).where(eq(schema.users.id, id));
@@ -35,6 +40,18 @@ async function makeUser(name: string) {
     .values({ publicId: newPublicId(), email, emailCanonical: canonicalEmail(email), verifiedAt: new Date() })
     .returning();
   return u;
+}
+
+function asCurrent(u: { id: number; publicId: string; email: string }, role: "candidate" | "admin" = "candidate"): CurrentUser {
+  return { id: u.id, publicId: u.publicId, email: u.email, role, locale: "fr", units: "metric", levelId: null };
+}
+
+const centerInput = { name: "Centre Smoke", country: "FR", vatNumber: "", website: "", emailLocale: "fr" };
+
+async function centerStatus(userId: number) {
+  const [row] = await db.select({ status: schema.diveCenters.status, note: schema.diveCenters.reviewNote, publicId: schema.diveCenters.publicId })
+    .from(schema.diveCenters).where(eq(schema.diveCenters.managerUserId, userId));
+  return row;
 }
 
 /** Jours entiers entre maintenant et la date, arrondis. */
@@ -86,6 +103,54 @@ async function main() {
   check("tâche planifiée : mauvais secret refusé", !cronAuthorized("Bearer " + "d".repeat(40)) && !cronAuthorized(null) && !cronAuthorized("c".repeat(40)));
   process.env.CRON_SECRET = saved;
 
+  // --- Étape 1 : espace centre ---
+  await db.execute(sql`delete from rate_limits where key like 'center:apply:%'`);
+  const managerRow = await makeUser("gerant");
+  const manager = asCurrent(managerRow);
+  check("candidat sans centre", (await getMyCenter(manager.id)) === null && !(await managesOpenCenter(manager.id)));
+  check("demande d'espace centre acceptée", (await applyForCenter(manager, centerInput)) === "ok");
+  check("demande enregistrée en attente", (await centerStatus(manager.id))?.status === "pending" && (await managesOpenCenter(manager.id)));
+  check("seconde demande refusée", (await applyForCenter(manager, centerInput)) === "exists");
+  const adminRow = await makeUser("admin");
+  check("une adresse admin ne gère pas de centre", (await applyForCenter(asCurrent(adminRow, "admin"), centerInput)) === "admin");
+
+  const pid = (await centerStatus(manager.id)).publicId;
+  check("refus sans motif impossible", !(await applyCenterDecision(adminRow.id, pid, "refuse", "")));
+  check("refus motivé", (await applyCenterDecision(adminRow.id, pid, "refuse", "Site introuvable")) && (await centerStatus(manager.id)).status === "refused");
+  check("le motif est gardé", (await centerStatus(manager.id)).note === "Site introuvable");
+  check("nouvelle demande après refus", (await applyForCenter(manager, { ...centerInput, website: "https://smoke.test" })) === "ok");
+  const resub = await centerStatus(manager.id);
+  check("nouvelle demande : en attente, motif effacé", resub.status === "pending" && resub.note === null);
+  check("suspension impossible depuis l'attente", !(await applyCenterDecision(adminRow.id, pid, "suspend", "x")));
+  check("validation", (await applyCenterDecision(adminRow.id, pid, "approve", "")) && (await centerStatus(manager.id)).status === "approved");
+  check("validation rejouée : sans effet", !(await applyCenterDecision(adminRow.id, pid, "approve", "")));
+  check("suspension motivée", (await applyCenterDecision(adminRow.id, pid, "suspend", "Revente")) && (await centerStatus(manager.id)).status === "suspended");
+  check("pas de validation directe d'un centre suspendu", !(await applyCenterDecision(adminRow.id, pid, "approve", "")));
+  check("réactivation", (await applyCenterDecision(adminRow.id, pid, "reactivate", "")) && (await centerStatus(manager.id)).status === "approved");
+
+  // Gérant bloqué : centre suspendu, et pas de réactivation tant que le compte reste bloqué.
+  await db.update(schema.users).set({ blocked: true }).where(eq(schema.users.id, manager.id));
+  await suspendCentersOfBlockedUser(manager.id);
+  check("gérant bloqué : centre suspendu", (await centerStatus(manager.id)).status === "suspended");
+  check("gérant bloqué : réactivation refusée", !(await applyCenterDecision(adminRow.id, pid, "reactivate", "")));
+  await db.update(schema.users).set({ blocked: false }).where(eq(schema.users.id, manager.id));
+  check("gérant débloqué : réactivation possible", await applyCenterDecision(adminRow.id, pid, "reactivate", ""));
+
+  check("fermeture par le gérant", (await closeMyCenter(manager)) && (await centerStatus(manager.id)).status === "closed");
+  check("centre fermé : le compte peut être supprimé", !(await managesOpenCenter(manager.id)));
+  check("centre fermé : plus aucune décision", !(await applyCenterDecision(adminRow.id, pid, "reactivate", "")) && !(await applyCenterDecision(adminRow.id, pid, "approve", "")));
+  check("centre fermé : pas de nouvelle demande", (await applyForCenter(manager, centerInput)) === "exists");
+
+  // La purge des comptes jamais confirmés passe avec la table des centres en place.
+  const ghostEmail = `${PREFIX}fantome@smoke.test`;
+  await db.insert(schema.users).values({ publicId: newPublicId(), email: ghostEmail, emailCanonical: ghostEmail, createdAt: new Date(Date.now() - 2 * DAY) });
+  await db.execute(sql`delete from rate_limits where key = 'maintenance'`);
+  let purgeOk = true;
+  try { await runMaintenance(); } catch { purgeOk = false; }
+  const [ghost] = await db.select().from(schema.users).where(eq(schema.users.email, ghostEmail));
+  check("purge des comptes jamais confirmés : sans erreur", purgeOk && !ghost);
+
+  await db.execute(sql`delete from audit_log where action like 'center.%'`);
   await cleanup();
   console.log(failures === 0 ? "\nTous les contrôles des centres passent." : `\n${failures} contrôle(s) des centres en échec.`);
   process.exit(failures === 0 ? 0 : 1);

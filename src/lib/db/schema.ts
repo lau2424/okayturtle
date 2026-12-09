@@ -205,6 +205,27 @@ export const entitlements = pgTable("entitlements", {
   orderId: integer("order_id").unique().references(() => orders.id),
 });
 
+// ---------- Centres de plongée (docs/21-offre-centres.md) ----------
+
+// Un espace centre est rattaché au compte ordinaire de son gérant : pas de rôle à part.
+export const diveCenters = pgTable("dive_centers", {
+  id: serial("id").primaryKey(),
+  publicId: text("public_id").notNull().unique(),
+  // Un seul centre par compte. Pas de suppression en cascade : un gérant ne supprime pas son compte
+  // tant que son centre est ouvert, et la purge ne touche que des comptes jamais confirmés.
+  managerUserId: integer("manager_user_id").notNull().unique().references(() => users.id),
+  name: text("name").notNull(),
+  country: text("country").notNull(), // code ISO 3166-1
+  vatNumber: text("vat_number"),
+  website: text("website"),
+  // Langue par défaut des e-mails envoyés aux élèves.
+  emailLocale: text("email_locale").notNull().default("en"),
+  status: text("status").notNull().default("pending"), // pending | approved | refused | suspended | closed
+  reviewNote: text("review_note"), // motif d'un refus ou d'une suspension, montré au gérant
+  reviewedAt: ts("reviewed_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const stripeEvents = pgTable("stripe_events", {
   eventId: text("event_id").primaryKey(),
   type: text("type").notNull(),

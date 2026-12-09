@@ -7,6 +7,7 @@ import "../globals.css";
 import { dirOf } from "@/lib/i18n/config";
 import { pageContext } from "@/lib/page";
 import { getCurrentUser } from "@/lib/dal/auth";
+import { getMyCenter } from "@/lib/dal/centers";
 import { logoutAction } from "../actions";
 import { LangSwitcher } from "@/components/LangSwitcher";
 import { ServiceWorker } from "@/components/ServiceWorker";
@@ -27,6 +28,7 @@ export default async function LangLayout({ children, params }: { children: React
   await connection();
   const { lang, t } = await pageContext(params);
   const user = await getCurrentUser();
+  const center = user ? await getMyCenter(user.id) : null;
 
   return (
     <html lang={lang} dir={dirOf(lang)} className={`${display.variable} ${body.variable}`}>
@@ -39,6 +41,10 @@ export default async function LangLayout({ children, params }: { children: React
           <nav className="flex items-center gap-2 justify-end">
             {user ? (
               <>
+                {center && center.status !== "closed" && (
+                  // Masqué sur mobile, faute de place : la page Compte y mène, et le gérant arrive sur son espace à la connexion.
+                  <Link className="btn btn-light btn-sm max-sm:hidden" href={`/${lang}/center`}>{t.nav.center}</Link>
+                )}
                 <Link className="btn btn-light btn-sm max-sm:hidden" href={`/${lang}/history`}>{t.nav.history}</Link>
                 <Link className="btn btn-light btn-sm" href={`/${lang}/account`}>{t.nav.account}</Link>
                 <form action={logoutAction} className="max-sm:hidden">
@@ -64,6 +70,7 @@ export default async function LangLayout({ children, params }: { children: React
               <Link className="underline underline-offset-4" href={`/${lang}/legal/terms`}>{t.footer.terms}</Link>
               <Link className="underline underline-offset-4" href={`/${lang}/legal/privacy`}>{t.footer.privacy}</Link>
               <Link className="underline underline-offset-4" href={`/${lang}/legal/imprint`}>{t.footer.imprint}</Link>
+              <Link className="underline underline-offset-4" href={`/${lang}/center`}>{t.footer.centers}</Link>
             </p>
           </div>
         </footer>

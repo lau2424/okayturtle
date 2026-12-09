@@ -12,7 +12,8 @@
     "logout": "Log out",
     "start": "Start free",
     "language": "Language",
-    "soon": "soon"
+    "soon": "soon",
+    "center": "Center"
   },
   "home": {
     "title": "Pass your dive pro theory exam. No narcosis required.",
@@ -236,7 +237,11 @@
     "deleteTitle": "Delete my account",
     "deleteHint": "This erases your address, your access and your personal history. Your answers are kept in anonymous form for question statistics. It cannot be undone.",
     "deleteCta": "Delete my account",
-    "deleteConfirm": "Type DELETE to confirm"
+    "deleteConfirm": "Type DELETE to confirm",
+    "centerTitle": "Dive center",
+    "centerOpen": "Open my center space",
+    "centerInvite": "You run a dive center? Create a center space",
+    "deleteCenter": "Close your center space before deleting your account."
   },
   "domains": {
     "physics": "Physics",
@@ -251,7 +256,8 @@
     "independent": "Okay Turtle is an independent training tool. It is not affiliated with, endorsed or approved by any of the agencies named. It does not replace your course, your instructor or official materials.",
     "terms": "Terms",
     "privacy": "Privacy",
-    "imprint": "Legal notice"
+    "imprint": "Legal notice",
+    "centers": "Dive centers"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -294,5 +300,51 @@
       "100-500": "100 to 500",
       "500+": "More than 500"
     }
+  },
+  "center": {
+    "title": "Dive center space",
+    "introTitle": "You run a dive center?",
+    "intro": "Buy 30-day access passes for your students, at a lower price per student the more you buy. Your students activate their access from an email, and you follow their progress if they agree.",
+    "loginFirst": "Log in or create your account first, then fill in your center's details.",
+    "loginCta": "Continue",
+    "adminRefused": "An administrator address cannot manage a dive center. Use another address.",
+    "applyTitle": "Create your center space",
+    "applyHint": "We check every center before it can buy access. You will get an email once it is done.",
+    "name": "Center name",
+    "country": "Country",
+    "vat": "VAT number (optional)",
+    "website": "Website (optional)",
+    "emailLocale": "Default language of emails to your students",
+    "terms": "I accept the dive center terms",
+    "termsLink": "Read the dive center terms",
+    "submit": "Send my request",
+    "resubmit": "Send a new request",
+    "pendingTitle": "Your center space is being checked",
+    "pending": "We will email you once your center space is approved. It usually takes less than two working days.",
+    "refusedTitle": "Your center space was not approved",
+    "refused": "You can correct your details and send a new request.",
+    "suspendedTitle": "Your center space is suspended",
+    "suspended": "You cannot buy access or invite students for now. Access already given to your students stays open. Write to us if you think this is a mistake.",
+    "closedTitle": "Your center space is closed",
+    "closed": "This center space is closed for good. Write to us if you want to open a new one.",
+    "reason": "Reason:",
+    "stockTitle": "Access passes",
+    "tier": "Tier",
+    "stock": "In stock",
+    "available": "Available",
+    "buy": "Buy access",
+    "invite": "Invite students",
+    "soon": "Coming soon",
+    "closeTitle": "Close the center space",
+    "closeHint": "Closing is final. Unused access passes are lost. Access already given to your students stays open.",
+    "closeConfirm": "Type CLOSE to confirm",
+    "closeCta": "Close the center space",
+    "errName": "Enter the center name (2 to 80 characters).",
+    "errCountry": "Choose a country.",
+    "errVat": "This VAT number does not look right.",
+    "errWebsite": "Enter a full web address, starting with https://",
+    "errTerms": "Accept the dive center terms to continue.",
+    "errExists": "This account already has a center space.",
+    "errLimited": "Too many attempts. Try again in an hour."
   }
 }

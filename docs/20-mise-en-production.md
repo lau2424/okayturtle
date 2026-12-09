@@ -13,7 +13,7 @@ Liste à suivre le jour du passage en production, dans l'ordre. Chaque case vien
 
 - [ ] Le code de la « famille » de questions est commité et déployé : colonne `questions.family`, tirage d'une seule question par famille (`src/lib/dal/attempts.ts`), champ `family` du fichier d'import.
 - [ ] Sauvegarder la base de production avant toute migration : `./scripts/backup.sh`.
-- [ ] Appliquer les migrations : `docker compose run --rm migrate`. Elles vont jusqu'à `drizzle/0004_entitlement_source.sql` (origine des droits d'accès : achat, centre ou admin).
+- [ ] Appliquer les migrations : `docker compose run --rm migrate`. Elles vont jusqu'à `drizzle/0005_dive_centers.sql` (espaces centre de plongée).
 - [ ] Renseigner `CRON_SECRET` dans `.env` (`openssl rand -hex 32`), puis vérifier que le service `cron` tourne : `docker compose logs cron`. Sans lui, le ménage ne dépend que du trafic, et les tâches des centres de plongée ne partent pas.
 - [ ] Ne **jamais** utiliser `npm run db:push` en production. En développement la base a été mise à jour avec `db:push`. En production, seules les migrations du dossier `drizzle/` font foi.
 - [ ] Ne jamais lancer `npm run db:seed` sur la production : il efface tout. Le script refuse une base non locale, mais la règle reste.
