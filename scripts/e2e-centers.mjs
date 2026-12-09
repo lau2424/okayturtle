@@ -194,7 +194,9 @@ try {
   await page.goto(BASE + `/fr/invite?token=${tOld}`);
   ok("mauvais compte connecté : invitation refusée", (await page.textContent("main")).includes("destinée à une autre adresse"));
 
-  // Adresse déjà inscrite : le lien d'invitation ne connecte pas, il faut un lien de connexion.
+  // Adresse déjà inscrite, avec un accès moniteur acheté en cours (le cas vécu en test manuel).
+  await sql`insert into entitlements (user_id, tier, source, starts_at, ends_at) values (${oldUser.id}, 'instructor', 'purchase', now(), now() + interval '30 days')`;
+  // Le lien d'invitation ne connecte pas, il faut un lien de connexion.
   const octx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
   const op = await octx.newPage();
   op.on("pageerror", (e) => problems.push(String(e)));
@@ -212,6 +214,10 @@ try {
   await op.waitForURL("**/fr/dashboard");
   const [oldEnt] = await sql`select count(*)::int as n from entitlements where user_id = ${oldUser.id} and source = 'center'`;
   ok("compte existant : accès ajouté", oldEnt.n === 1);
+  const [dm] = await sql`select round(extract(epoch from starts_at - now()) / 86400) as starts, round(extract(epoch from ends_at - now()) / 86400) as ends
+    from entitlements where user_id = ${oldUser.id} and source = 'center'`;
+  // Le droit est enregistré d'aujourd'hui à « fin du moniteur + 30 jours » : les 30 jours offerts s'ajoutent après le moniteur.
+  ok("compte avec accès moniteur : 30 jours Divemaster ajoutés après le moniteur (fin à 60 jours)", Number(dm.ends) === 60, `${dm.starts} → ${dm.ends}`);
   await page.goto(BASE + "/fr/center/invite");
   ok("invitations : deux activées", (await page.getByRole("listitem").filter({ hasText: "Activée" }).count()) === 2);
   await page.goto(BASE + "/fr/center");

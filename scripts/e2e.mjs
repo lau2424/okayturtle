@@ -1,7 +1,10 @@
 // Parcours complet dans un vrai navigateur, sur le serveur de développement.
-// Usage : node scripts/e2e.mjs <journal du serveur> <dossier des captures>
+// Usage : node --env-file=.env.local scripts/e2e.mjs <journal du serveur | -> <dossier des captures>
+// Avec « - » : le lien de connexion n'est pas lu dans le journal, son jeton est fixé en base.
 import { chromium } from "playwright";
-import { readFileSync } from "node:fs";
+import postgres from "postgres";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 
 const BASE = process.env.E2E_BASE || "http://localhost:3000";
 const [LOG, SHOTS] = process.argv.slice(2);
@@ -38,7 +41,18 @@ await page.getByLabel("Adresse e-mail").fill(email);
 await page.getByRole("button", { name: "Recevoir mon lien" }).click();
 await page.waitForURL("**/fr/login/sent");
 await page.waitForTimeout(700);
-const link = [...readFileSync(LOG, "utf8").matchAll(/http:\/\/localhost:3000\/fr\/login\/verify\?token=[A-Za-z0-9_-]+/g)].at(-1)[0];
+let link;
+if (LOG && LOG !== "-" && existsSync(LOG)) {
+  link = [...readFileSync(LOG, "utf8").matchAll(/http:\/\/localhost:3000\/fr\/login\/verify\?token=[A-Za-z0-9_-]+/g)].at(-1)[0];
+} else {
+  const db = postgres(process.env.DATABASE_URL, { max: 1 });
+  const token = randomBytes(32).toString("base64url");
+  const updated = await db`update magic_tokens set token_hash = ${createHash("sha256").update(token).digest("hex")}
+    where used_at is null and user_id = (select id from users where email = ${email}) returning id`;
+  await db.end();
+  if (updated.length !== 1) throw new Error("Lien de connexion introuvable en base");
+  link = `${BASE}/fr/login/verify?token=${token}`;
+}
 await page.goto(link);
 await page.getByRole("button", { name: "Me connecter" }).click();
 await page.waitForURL("**/fr/welcome");
@@ -56,7 +70,9 @@ ok("connexion puis niveau choisi appliqué", (await page.textContent("main")).in
 await shot(page, "04-tableau-de-bord-vide");
 
 // Séance d'entraînement
-await page.getByRole("link", { name: /Commencer/ }).first().click();
+// Le bouton « Commencer » lance directement 20 questions ; « Séance libre » laisse choisir la taille.
+ok("tableau de bord : première séance proposée", (await page.getByRole("button", { name: /Commencer/ }).count()) >= 1);
+await page.getByRole("link", { name: /Séance libre/ }).click();
 await page.waitForURL("**/fr/practice");
 ok("tailles de séance : 20 et 30 seulement", (await page.locator("input[name=size]").count()) === 2);
 await page.getByText("30", { exact: true }).click();
@@ -78,7 +94,7 @@ ok("clavier : la flèche sélectionne la proposition suivante", (await page.getB
 for (let i = 0; i < 20; i++) {
   await page.getByRole("radio").nth(i % 4).click();
   await page.getByRole("button", { name: "Vérifier ma réponse" }).click();
-  await page.getByText("Explication").waitFor();
+  await page.getByText("Explication", { exact: true }).first().waitFor();
   answered++;
   if (i === 0) {
     ok("correction affichée avec libellé", /Correct|Incorrect/.test(await page.textContent("main")));
