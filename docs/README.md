@@ -3,7 +3,7 @@
 Préparation aux examens professionnels de plongée (Divemaster, moniteur) par questions à choix multiple.
 « Okay Turtle » est un nom de travail, modifiable.
 
-Dernière mise à jour : 2026-12-08.
+Dernière mise à jour : 2026-12-09.
 
 ## Règle de lecture
 
@@ -37,7 +37,8 @@ Chaque document sépare trois choses :
 | [18-charte-graphique.md](18-charte-graphique.md) | Couleurs, typographie, mascotte | Décidé |
 | [19-documents-sources.md](19-documents-sources.md) | Documents de référence à récupérer | Liste de travail |
 | [20-mise-en-production.md](20-mise-en-production.md) | Liste de contrôle du passage en production : banque, migrations, validation, import | À suivre le jour J |
-| [decisions/](decisions/) | Une fiche par décision importante | 17 fiches |
+| [21-offre-centres.md](21-offre-centres.md) | Lots d'accès vendus aux centres de plongée, invitations des élèves, suivi avec accord | Décidé, fonctionnalité future |
+| [decisions/](decisions/) | Une fiche par décision importante | 21 fiches |
 | [questions-ouvertes.md](questions-ouvertes.md) | Ce qui reste à vérifier ou à trancher | À traiter |
 | [glossaire.md](glossaire.md) | Vocabulaire plongée et produit | Amorce anglais et français |
 

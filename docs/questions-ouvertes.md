@@ -1,6 +1,6 @@
 # Questions ouvertes
 
-Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2026-12-08.
+Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2026-12-09.
 
 ## Bloquant pour la suite
 
@@ -98,3 +98,18 @@ Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2
 | 60 | Résolu le 2026-12-08 : une fédération sans standards reste vendable, avec la mention « standards à venir » | 11 |
 | 61 | Lot pilote 01 (50 questions de théorie commune) importé en brouillon : à relire par le porteur du projet avant toute montée en volume | 06 |
 | 62 | Formats d'examen SSI et PADI : à relever dans les documents officiels (nombre de questions, durée, seuils) | 04 |
+
+## Offre centres de plongée
+
+Voir `21-offre-centres.md`.
+
+| # | Question | Document |
+|---|---|---|
+| 63 | Résolu le 2026-12-09 : prix hors taxe pour les centres, toutes taxes comprises pour les élèves. Reste la TVA d'un centre hors Union ou sans numéro de TVA | 21, 12 |
+| 64 | Comptabilisation des unités prépayées et des unités perdues à l'expiration | 21 |
+| 65 | Seuils de limitation de fréquence pour l'envoi d'invitations et pour l'activation | 21, 13 |
+| 66 | Rappel d'invitation à 7 jours : oui ou non | 21 |
+| 67 | Contestation de paiement sur un lot : unités restantes retirées, centre suspendu, accès activés conservés. À confirmer | 21 |
+| 68 | Plusieurs membres par centre (instructeurs) dans une version suivante | 21 |
+| 69 | Prix des lots dans d'autres devises, si la question 10 aboutit à des prix locaux | 21, 11 |
+| 70 | Code ou lien de parrainage pour un élève de centre qui achète ensuite lui-même | 21, 11 |

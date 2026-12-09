@@ -12,6 +12,7 @@
 | Essai | Compte gratuit avec un nombre limité de questions |
 | Remboursement | Aucun. Renonciation expresse au droit de rétractation au moment de l'achat |
 | Formateurs | Pas d'offre au MVP |
+| Centres de plongée | Lots de 1 à 100 accès de 30 jours, prix dégressif jusqu'à -40 %. Fonctionnalité future, voir `21-offre-centres.md` |
 
 ## Remarque de Hugo, enregistrée
 
