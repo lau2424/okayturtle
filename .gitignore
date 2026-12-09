@@ -49,3 +49,6 @@ backups/
 
 # Lots de questions : la banque ne va jamais dans le dépôt public
 lots/
+
+# Comptes de démonstration (liens d'invitation locaux), réécrits par npm run db:seed:centers
+comptes-demo.md

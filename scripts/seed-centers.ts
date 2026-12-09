@@ -1,8 +1,10 @@
 // Centres de plongée et élèves de démonstration, pour la base de développement.
 //   npm run db:seed:centers            recrée les données de démonstration, puis les affiche
 //   npm run db:seed:centers -- --list  affiche seulement
+// La recréation écrit aussi comptes-demo.md (ignoré par git) : comptes et liens d'invitation valides.
 // Toutes les adresses finissent par @demo.test : seules elles sont effacées puis recréées.
 import { createHash, randomBytes } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
@@ -258,6 +260,56 @@ async function list(links: Map<string, string>) {
   console.log(`\n${dim("Connexion d'un gérant ou d'un élève : /fr/login avec son adresse, le lien de connexion s'affiche dans le terminal de npm run dev.")}`);
 }
 
+const FILE = "comptes-demo.md";
+
+/** Fichier des comptes de démonstration, réécrit à chaque recréation (les liens d'invitation changent). */
+async function writeAccountsFile(links: Map<string, string>) {
+  const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const rows = await db
+    .select({ inv: schema.centerInvitations, center: schema.diveCenters.name, endsAt: schema.entitlements.endsAt, share: schema.centerStudents.shareConsentAt })
+    .from(schema.centerInvitations)
+    .innerJoin(schema.diveCenters, eq(schema.diveCenters.id, schema.centerInvitations.centerId))
+    .leftJoin(schema.entitlements, eq(schema.entitlements.centerInvitationId, schema.centerInvitations.id))
+    .leftJoin(schema.centerStudents, and(eq(schema.centerStudents.centerId, schema.centerInvitations.centerId), eq(schema.centerStudents.userId, schema.centerInvitations.userId)))
+    .where(like(schema.centerInvitations.email, `%${DOMAIN}`))
+    .orderBy(schema.diveCenters.id, schema.centerInvitations.sentAt);
+  const out: string[] = [
+    "# Comptes de démonstration des centres",
+    "",
+    `Généré par \`npm run db:seed:centers\` le ${new Date().toLocaleString("fr-FR")}. Réécrit à chaque recréation : les liens d'invitation changent.`,
+    "",
+    `Connexion : ${appUrl}/fr/login avec l'adresse, le lien de connexion s'affiche dans le terminal de \`npm run dev\`.`,
+    "",
+    "## Gérants",
+    "",
+    "| Centre | Pays | État | E-mail |",
+    "|---|---|---|---|",
+    ...PLANS.map((p) => `| ${p.name} | ${p.country} | ${STATUS_FR[p.status] ?? p.status} | \`${p.manager}${DOMAIN}\` |`),
+    "",
+    "## Élèves avec un compte",
+    "",
+    "| Centre | E-mail | Accès | Fin d'accès | Partage |",
+    "|---|---|---|---|---|",
+    ...rows.filter((r) => r.inv.status === "activated").map((r) =>
+      `| ${r.center} | \`${r.inv.email}\` | ${TIER_FR[r.inv.tier]} | ${date(r.endsAt)}${r.endsAt && r.endsAt.getTime() < Date.now() ? " (fini)" : ""} | ${r.share ? "oui" : "non"} |`),
+    "",
+    "## Invitations sans compte",
+    "",
+    "Ouvrir le lien dans une fenêtre privée. Se connecter par /login avec ces adresses créerait un compte vide.",
+    "",
+    "| Centre | E-mail | Accès | État | Lien |",
+    "|---|---|---|---|---|",
+    ...rows.filter((r) => r.inv.status !== "activated").map((r) => {
+      const state = r.inv.status === "pending" && r.inv.expiresAt.getTime() <= Date.now() ? "expired" : r.inv.status;
+      const link = links.get(r.inv.email);
+      return `| ${r.center} | \`${r.inv.email}\` | ${TIER_FR[r.inv.tier]} | ${STATE_FR[state] ?? state} | ${link ? `[ouvrir](${link})` : "—"} |`;
+    }),
+    "",
+  ];
+  writeFileSync(FILE, out.join("\n"));
+  console.log(`Fichier des comptes écrit : ${FILE}`);
+}
+
 async function main() {
   if (process.env.NODE_ENV === "production") throw new Error("Données de démonstration interdites en production");
   const host = new URL(process.env.DATABASE_URL!).hostname;
@@ -269,6 +321,7 @@ async function main() {
     console.log(`Données de démonstration recréées (${PLANS.length} centres).`);
   }
   await list(links);
+  if (links.size) await writeAccountsFile(links);
 }
 
 main()
