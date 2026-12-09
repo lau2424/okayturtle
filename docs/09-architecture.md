@@ -29,7 +29,7 @@ Voir la fiche de décision 017 pour les écarts : pas de next-intl (dictionnaire
 | Sessions | Sessions en base, identifiant opaque dans un cookie | Nécessaire pour « une session active à la fois » et pour la révocation |
 | Authentification | Lien magique écrit sur mesure, ou bibliothèque. **À trancher**, voir questions ouvertes | Le besoin est petit, mais une bibliothèque maintenue réduit le risque d'erreur |
 | Internationalisation | next-intl, segment `[lang]` dans l'URL | Citée par la documentation Next.js, gère les pluriels et les formats |
-| Proxy inverse | Caddy | Certificats HTTPS automatiques, configuration courte |
+| Proxy inverse | nginx du VPS, certificats par certbot | Le VPS héberge d'autres sites : son nginx tient déjà les ports 80 et 443 (décision 023) |
 | Limitation de fréquence | Compteurs en base PostgreSQL | Un seul serveur, pas de service supplémentaire à maintenir |
 | Service worker | Minimal, écrit à la main | Uniquement pour l'installation. Aucune mise en cache des questions ni des réponses |
 | Tests | Vitest pour l'unitaire, Playwright pour les parcours | |
@@ -58,7 +58,7 @@ Voir la fiche de décision 017 pour les écarts : pas de next-intl (dictionnaire
 ```
 Navigateur (PWA)
       |  HTTPS
-   Caddy  ── limites, TLS
+   nginx  ── limites, TLS
       |
    Next.js (conteneur)
       |── proxy.ts : langue, nonce CSP

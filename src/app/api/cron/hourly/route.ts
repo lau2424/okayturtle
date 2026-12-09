@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cronAuthorized, runHourlyTasks } from "@/lib/scheduled";
 
 // Appelée chaque heure par le service « cron » de docker-compose.yml, sur le réseau interne.
-// Caddy refuse ce chemin depuis l'extérieur ; le secret protège en plus.
+// nginx refuse ce chemin depuis l'extérieur ; le secret protège en plus.
 export async function POST(request: Request) {
   if (!cronAuthorized(request.headers.get("authorization"))) return new NextResponse(null, { status: 404 });
   try {

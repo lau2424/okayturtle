@@ -53,7 +53,7 @@ Les parcours demandent le serveur de développement lancé (`npm run dev`) et un
 | `src/lib/dal/` | Couche d'accès aux données, `server-only`. Toute autorisation s'y fait |
 | `src/lib/db/schema.ts` | Schéma PostgreSQL (Drizzle) |
 | `src/app/actions.ts`, `src/app/admin/actions.ts` | Server Actions : validation Zod, puis authentification, puis autorisation |
-| `src/app/[lang]/` | Pages candidat, dans les onze langues |
+| `src/app/[lang]/` | Pages candidat. Interface traduite en français et en anglais ; les neuf autres langues de l'URL affichent l'anglais, sans être indexées |
 | `src/app/admin/` | Panneau d'admin (404 pour tout non-administrateur) |
 | `src/app/api/stripe/webhook/` | Seul point qui débloque un accès payant |
 | `src/lib/i18n/` | Langues et dictionnaires d'interface |
@@ -63,9 +63,16 @@ Les parcours demandent le serveur de développement lancé (`npm run dev`) et un
 
 ## Production
 
-`Dockerfile`, `docker-compose.yml` et `Caddyfile` décrivent le déploiement sur le VPS :
-Caddy (HTTPS), l'application, PostgreSQL sur un réseau interne sans port publié.
-Migrations : `docker compose run --rm migrate`.
+Le site tourne sur un VPS partagé, à l'adresse `okayturtle.io`. `Dockerfile` et `docker-compose.yml` décrivent
+l'application (publiée sur `127.0.0.1:3009` seulement), la tâche planifiée et PostgreSQL sur un réseau interne sans port publié.
+Le nginx du serveur termine le HTTPS et relaie vers l'application : `deploy/nginx-okayturtle.conf`.
+
+| Script, à lancer sur le serveur | Rôle |
+|---|---|
+| `./scripts/install.sh` | Première installation : `.env`, images, migrations, référentiel, certificat, vhost nginx, sauvegarde nocturne. Peut être relancé |
+| `./scripts/update.sh` | Mise à jour : `git pull`, sauvegarde, reconstruction, migrations, redémarrage, contrôle |
+| `./scripts/backup.sh` | Sauvegarde de la base dans `backups/` (14 gardées) |
+
 La checklist de `docs/13-securite.md` est à cocher avant toute mise en ligne, et `docs/20-mise-en-production.md` décrit le passage en production pas à pas (banque de questions, migrations, validation, import).
 
 ## Commandes utiles
@@ -73,7 +80,7 @@ La checklist de `docs/13-securite.md` est à cocher avant toute mise en ligne, e
 | Commande | Rôle |
 |---|---|
 | `npm run check` | Typage, lint, tests unitaires et test d'intégration, d'un seul coup |
-| `npm run db:reference` | Installe fédérations, domaines et niveaux sans rien effacer. À lancer une fois sur une base neuve, y compris en production |
+| `npm run db:reference` | Installe fédérations, domaines, niveaux et le format de l'examen blanc (50 questions, 60 minutes, seuil 75 %) sans rien effacer. À lancer une fois sur une base neuve, y compris en production |
 | `npm run db:seed` | Efface tout et installe les données de démonstration. Refuse toute base non locale |
 | `npm run questions:import -- lot.json` | Contrôle un lot de questions. Ajouter `--apply` pour l'importer en brouillon (format dans `docs/06-pipeline-questions.md`) |
 | `node scripts/make-icons.mjs` | Régénère les icônes PNG à partir de `public/icons/icon.svg` |
@@ -85,4 +92,4 @@ La checklist de `docs/13-securite.md` est à cocher avant toute mise en ligne, e
 - Faire relire les pages légales, puis poser `LEGAL_REVIEWED=1`.
 - Dans Stripe, envoyer au webhook : `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.refunded`, `charge.dispute.created`.
 - Importer et valider de vraies questions : celles de démonstration ne sont jamais servies en production.
-- Saisir les vrais formats d'examen dans l'admin et décocher « démonstration ».
+- Lancer `npm run db:reference` pour poser le format de l'examen blanc (50 questions, 60 minutes, seuil 75 %). Il reste modifiable niveau par niveau dans l'admin.
