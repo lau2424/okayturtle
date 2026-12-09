@@ -2,8 +2,8 @@ import "server-only";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { audit } from "../audit";
-import { ACCESS_DAYS } from "../config";
 import { requireAdmin } from "./auth";
+import { openEntitlement } from "./entitlements";
 
 // Chaque fonction vérifie elle-même le rôle admin : aucune ne fait confiance à l'appelant.
 
@@ -336,16 +336,8 @@ export async function grantAccess(userPublicId: string, tier: "divemaster" | "in
   const admin = await requireAdmin();
   const [u] = await db.select().from(schema.users).where(eq(schema.users.publicId, userPublicId)).limit(1);
   if (!u) return;
-  const [existing] = await db
-    .select()
-    .from(schema.entitlements)
-    .where(and(eq(schema.entitlements.userId, u.id), eq(schema.entitlements.tier, tier), sql`${schema.entitlements.endsAt} > now()`))
-    .orderBy(desc(schema.entitlements.endsAt))
-    .limit(1);
-  const base = existing ? existing.endsAt : new Date();
-  await db.insert(schema.entitlements).values({
-    userId: u.id, tier, startsAt: new Date(), endsAt: new Date(base.getTime() + ACCESS_DAYS * 86_400_000),
-  });
+  // Même calcul que pour un achat : les jours s'ajoutent à la fin de l'accès qui couvre déjà ce palier.
+  await db.transaction((tx) => openEntitlement(tx, { userId: u.id, tier, source: "admin" }));
   await audit(admin.id, `user.grant.${tier}`, userPublicId);
 }
 

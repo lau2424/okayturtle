@@ -4,8 +4,9 @@ import { db } from "./db";
 import { rateLimit } from "./ratelimit";
 
 /**
- * Ménage périodique, déclenché au plus une fois par heure par le trafic lui-même
- * (pas de tâche planifiée à installer sur le serveur).
+ * Ménage périodique, au plus une fois par heure.
+ * Déclenché par la tâche planifiée du serveur (app/api/cron/hourly), et aussi par le trafic :
+ * sans tâche planifiée installée, le ménage continue de tourner.
  */
 export async function runMaintenance(): Promise<void> {
   if (!(await rateLimit("maintenance", 1, 3600))) return;

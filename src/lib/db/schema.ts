@@ -197,6 +197,8 @@ export const entitlements = pgTable("entitlements", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   tier: text("tier").notNull(),
+  // Origine du droit : achat du candidat, unité d'un centre, ou accès offert à la main par l'admin.
+  source: text("source").notNull().default("purchase"), // purchase | center | admin
   startsAt: ts("starts_at").notNull(),
   endsAt: ts("ends_at").notNull(),
   // unique : une commande ne peut ouvrir qu'un seul droit (idempotence)

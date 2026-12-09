@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isPassed, percent } from "../src/lib/scoring";
 import { dirOf, isLocale, pickLocale } from "../src/lib/i18n/config";
 import { canonicalEmail } from "../src/lib/canonical-email";
+import { newAccessWindow } from "../src/lib/access-window";
 import { mockQuestions } from "../scripts/mock-questions";
 import en from "../src/lib/i18n/dictionaries/en.json";
 import fr from "../src/lib/i18n/dictionaries/fr.json";
@@ -98,5 +99,31 @@ describe("adresse canonique", () => {
     expect(canonicalEmail("a.b+x@googlemail.com")).toBe("ab@gmail.com");
     expect(canonicalEmail("jean.dupont+1@example.org")).toBe("jean.dupont@example.org");
     expect(canonicalEmail(" Plongeur@Example.org ")).toBe("plongeur@example.org");
+  });
+});
+
+describe("fenêtre d'accès", () => {
+  const now = new Date("2026-12-09T10:00:00Z");
+  const day = 86_400_000;
+  const at = (days: number) => new Date(now.getTime() + days * day);
+
+  it("sans accès en cours : 30 jours à partir de maintenant", () => {
+    expect(newAccessWindow(now, "divemaster", [], 30)).toEqual({ startsAt: now, endsAt: at(30) });
+  });
+  it("même palier en cours : les jours s'ajoutent à sa fin", () => {
+    expect(newAccessWindow(now, "divemaster", [{ tier: "divemaster", endsAt: at(10) }], 30).endsAt).toEqual(at(40));
+  });
+  it("Divemaster pendant un accès moniteur : commence à la fin du moniteur", () => {
+    expect(newAccessWindow(now, "divemaster", [{ tier: "instructor", endsAt: at(20) }], 30).endsAt).toEqual(at(50));
+  });
+  it("moniteur pendant un accès Divemaster : commence maintenant", () => {
+    expect(newAccessWindow(now, "instructor", [{ tier: "divemaster", endsAt: at(20) }], 30).endsAt).toEqual(at(30));
+  });
+  it("prend la fin la plus tardive parmi les accès qui couvrent le palier", () => {
+    const existing = [{ tier: "divemaster", endsAt: at(5) }, { tier: "instructor", endsAt: at(12) }, { tier: "divemaster", endsAt: at(8) }];
+    expect(newAccessWindow(now, "divemaster", existing, 30).endsAt).toEqual(at(42));
+  });
+  it("ignore un accès déjà terminé", () => {
+    expect(newAccessWindow(now, "divemaster", [{ tier: "divemaster", endsAt: at(-3) }], 30).endsAt).toEqual(at(30));
   });
 });

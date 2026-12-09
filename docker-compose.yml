@@ -31,6 +31,23 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # Tâche planifiée : appelle chaque heure la route des traitements de l'heure, sur le réseau interne.
+  # Le secret est écrit dans la table cron au démarrage, il ne sort pas du conteneur.
+  cron:
+    image: alpine:3
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    networks: [web]
+    depends_on: [app]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - sh
+      - -c
+      - |
+        echo "5 * * * * wget -q -O /dev/null --header 'Authorization: Bearer $$CRON_SECRET' --post-data '' http://app:3000/api/cron/hourly" > /etc/crontabs/root
+        exec crond -f -l 8
+
   # Applique les migrations puis s'arrête : docker compose run --rm migrate
   migrate:
     build:

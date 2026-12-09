@@ -6,6 +6,10 @@
 		max_size 1MB
 	}
 
+	# La tâche planifiée passe par le réseau interne : ce chemin n'est jamais servi depuis l'extérieur.
+	@cron path /api/cron/*
+	respond @cron 404
+
 	reverse_proxy app:3000 {
 		# L'application lit l'adresse du client dans X-Forwarded-For pour la limitation de fréquence.
 		header_up X-Forwarded-For {remote_host}

@@ -3,12 +3,13 @@ import Stripe from "stripe";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db, schema } from "../db";
 import { newPublicId } from "../ids";
-import { ACCESS_DAYS, appUrl, fakePaymentsEnabled } from "../config";
+import { appUrl, fakePaymentsEnabled } from "../config";
 import { rateLimit } from "../ratelimit";
 import { audit } from "../audit";
 import { OFFERS, stripePriceId } from "../offers";
 import type { CurrentUser } from "./auth";
 import type { Tier } from "./catalog";
+import { openEntitlement } from "./entitlements";
 
 let stripeClient: Stripe | null = null;
 export function stripe(): Stripe | null {
@@ -46,27 +47,9 @@ export async function fulfillOrder(
   await db.transaction(async (tx) => {
     const [order] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
     if (!order) return;
-    const [existing] = await tx
-      .select()
-      .from(schema.entitlements)
-      .where(
-        and(
-          eq(schema.entitlements.userId, order.userId),
-          eq(schema.entitlements.tier, order.tier),
-          gt(schema.entitlements.endsAt, new Date()),
-        ),
-      )
-      .orderBy(desc(schema.entitlements.endsAt))
-      .limit(1);
-    // Une prolongation s'ajoute à la fin du droit en cours.
-    const startsAt = existing ? existing.endsAt : new Date();
-    const endsAt = new Date(startsAt.getTime() + ACCESS_DAYS * 86_400_000);
-    const inserted = await tx
-      .insert(schema.entitlements)
-      .values({ userId: order.userId, tier: order.tier, startsAt: existing ? new Date() : startsAt, endsAt, orderId: order.id })
-      .onConflictDoNothing({ target: schema.entitlements.orderId })
-      .returning({ id: schema.entitlements.id });
-    if (inserted.length === 0) return;
+    // Une prolongation s'ajoute à la fin du droit en cours (voir openEntitlement).
+    const opened = await openEntitlement(tx, { userId: order.userId, tier: order.tier as Tier, source: "purchase", orderId: order.id });
+    if (!opened) return;
     await tx
       .update(schema.orders)
       .set({
