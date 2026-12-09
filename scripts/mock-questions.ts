@@ -335,4 +335,293 @@ export const mockQuestions: MockQuestion[] = [
       fr: { s: "Pour une plongée sur un site avec un courant faible, dans quel sens la plongée doit-elle normalement commencer ?", c: ["Contre le courant, pour qu'il aide les plongeurs au retour", "Dans le sens du courant, pour économiser du gaz au début", "En travers du courant, pour rester à la même profondeur", "Le sens n'a pas d'importance si le courant est faible"], e: "Commencer contre le courant place l'effort au début, quand les plongeurs sont frais et ont le plus de gaz. Au retour, le courant les ramène vers le point de sortie." },
     }],
   },
+  // ---------- Complément : six questions de plus par thème, pour tester les séances courtes ----------
+  {
+    domain: "physics", safety: false, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "Why do objects look larger and closer through a dive mask?", c: ["Light bends as it passes from the water into the air inside the mask", "Water absorbs red light first", "Pressure flattens the lens of the eye", "The glass of the mask is curved"], e: "Light changes speed between water and air, so it bends at the mask glass. This refraction makes objects look about a third larger and a quarter closer. Colour absorption changes what you see, but not the apparent size." },
+      fr: { s: "Pourquoi les objets paraissent-ils plus gros et plus proches à travers un masque ?", c: ["La lumière est déviée en passant de l'eau à l'air du masque", "L'eau absorbe d'abord le rouge", "La pression aplatit le cristallin de l'œil", "La vitre du masque est bombée"], e: "La lumière change de vitesse entre l'eau et l'air, elle est donc déviée au niveau de la vitre. Cette réfraction fait paraître les objets environ un tiers plus gros et un quart plus proches. L'absorption des couleurs change ce que l'on voit, pas la taille apparente." },
+    }],
+  },
+  {
+    domain: "physics", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "Compared with air at the same temperature, how quickly does water draw heat from the body?", c: ["About 20 times faster", "About twice as fast", "At the same rate", "More slowly"], e: "Water conducts heat far better than air, roughly 20 times faster. This is why a diver gets cold even in water that would feel warm as air, and why thermal protection matters." },
+      fr: { s: "Par rapport à l'air à la même température, à quelle vitesse l'eau retire-t-elle la chaleur du corps ?", c: ["Environ 20 fois plus vite", "Environ deux fois plus vite", "À la même vitesse", "Plus lentement"], e: "L'eau conduit la chaleur bien mieux que l'air, environ 20 fois plus vite. C'est pourquoi un plongeur se refroidit même dans une eau qui semblerait chaude si c'était de l'air, et pourquoi la protection thermique compte." },
+    }],
+  },
+  {
+    domain: "physics", safety: false, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "A diver correctly weighted for the sea dives in fresh water with the same equipment. What changes?", c: ["They are less buoyant and need less weight", "They are more buoyant and need more weight", "Nothing changes", "Buoyancy now depends only on depth"], e: "Fresh water is less dense than seawater, so the same volume of displaced water weighs less and pushes up less. The diver sinks more easily and should remove some weight." },
+      fr: { s: "Un plongeur correctement lesté en mer plonge en eau douce avec le même équipement. Qu'est-ce qui change ?", c: ["Il flotte moins et a besoin de moins de lest", "Il flotte plus et a besoin de plus de lest", "Rien ne change", "La flottabilité ne dépend plus que de la profondeur"], e: "L'eau douce est moins dense que l'eau de mer : le même volume d'eau déplacé pèse moins et pousse moins vers le haut. Le plongeur coule plus facilement et doit retirer du lest." },
+    }],
+  },
+  {
+    domain: "physics", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "A full cylinder is left in the hot sun. What happens to the pressure inside?", c: ["It rises, because the gas warms up in a fixed volume", "It falls, because the gas expands", "It stays exactly the same", "It drops to ambient pressure"], e: "In a rigid cylinder the volume cannot change, so warming the gas raises its pressure. The opposite also happens: a cylinder filled warm shows a lower pressure once it cools in the water." },
+      fr: { s: "Une bouteille pleine est laissée en plein soleil. Que devient la pression à l'intérieur ?", c: ["Elle augmente, car le gaz se réchauffe dans un volume fixe", "Elle baisse, car le gaz se dilate", "Elle reste exactement la même", "Elle tombe à la pression ambiante"], e: "Dans une bouteille rigide, le volume ne peut pas changer : réchauffer le gaz fait monter sa pression. L'inverse est vrai aussi : une bouteille gonflée chaude affiche une pression plus basse une fois refroidie dans l'eau." },
+    }],
+  },
+  {
+    domain: "physics", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "Why does a diver use gas faster at depth than at the surface?", c: ["Each breath contains denser gas because of the surrounding pressure", "The lungs become larger at depth", "The cylinder shrinks under pressure", "The regulator always leaks a little more"], e: "The regulator delivers gas at the surrounding pressure. The deeper the diver, the denser the gas, so each breath takes more gas out of the cylinder even though the lung volume is the same." },
+      fr: { s: "Pourquoi un plongeur consomme-t-il plus vite son gaz en profondeur qu'en surface ?", c: ["Chaque inspiration contient un gaz plus dense à cause de la pression ambiante", "Les poumons deviennent plus grands en profondeur", "La bouteille rétrécit sous la pression", "Le détendeur fuit toujours un peu plus"], e: "Le détendeur délivre le gaz à la pression ambiante. Plus le plongeur est profond, plus le gaz est dense : chaque inspiration prélève davantage de gaz dans la bouteille, alors que le volume des poumons reste le même." },
+    }],
+  },
+  {
+    domain: "physics", safety: false, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "What is the approximate composition of air?", c: ["About 21% oxygen and 79% nitrogen", "About 50% oxygen and 50% nitrogen", "About 21% nitrogen and 79% oxygen", "About 79% oxygen and 21% carbon dioxide"], e: "Air is roughly 21% oxygen and 78% nitrogen, with about 1% of other gases usually counted with the nitrogen for diving calculations." },
+      fr: { s: "Quelle est la composition approximative de l'air ?", c: ["Environ 21 % d'oxygène et 79 % d'azote", "Environ 50 % d'oxygène et 50 % d'azote", "Environ 21 % d'azote et 79 % d'oxygène", "Environ 79 % d'oxygène et 21 % de dioxyde de carbone"], e: "L'air contient environ 21 % d'oxygène et 78 % d'azote, plus environ 1 % d'autres gaz que l'on compte généralement avec l'azote dans les calculs de plongée." },
+    }],
+  },
+  {
+    domain: "physiology", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "Why is carbon monoxide in the breathing gas dangerous?", c: ["It binds to haemoglobin far more readily than oxygen and blocks oxygen transport", "It makes the gas too dense to breathe", "It forms bubbles in the blood on ascent", "It causes narcosis from the first metres"], e: "Carbon monoxide takes the place of oxygen on haemoglobin, so the blood carries less oxygen to the tissues. The effect grows with depth because the partial pressure of the contaminant rises." },
+      fr: { s: "Pourquoi le monoxyde de carbone dans le gaz respiré est-il dangereux ?", c: ["Il se fixe sur l'hémoglobine bien plus facilement que l'oxygène et bloque son transport", "Il rend le gaz trop dense pour être respiré", "Il forme des bulles dans le sang à la remontée", "Il provoque une narcose dès les premiers mètres"], e: "Le monoxyde de carbone prend la place de l'oxygène sur l'hémoglobine : le sang apporte moins d'oxygène aux tissus. L'effet augmente avec la profondeur, car la pression partielle du contaminant augmente." },
+    }],
+  },
+  {
+    domain: "physiology", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "When does a reverse block occur?", c: ["On ascent, when expanding air cannot escape from an air space", "On descent, when the diver equalises too hard", "At the bottom, after a long time without moving", "At the surface, before the dive"], e: "A reverse block happens on ascent: the air in the middle ear or a sinus expands and cannot get out, often because of congestion. The diver should slow down or descend slightly and let it clear." },
+      fr: { s: "Quand survient un barotraumatisme à la remontée (blocage inverse) ?", c: ["À la remontée, quand l'air qui se dilate ne peut pas sortir d'une cavité", "À la descente, quand le plongeur équilibre trop fort", "Au fond, après un long moment sans bouger", "En surface, avant la plongée"], e: "Le blocage inverse survient à la remontée : l'air de l'oreille moyenne ou d'un sinus se dilate et ne peut pas s'échapper, souvent à cause d'une congestion. Le plongeur doit ralentir ou redescendre un peu pour le laisser se résorber." },
+    }],
+  },
+  {
+    domain: "physiology", safety: false, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "How does a diver prevent mask squeeze during descent?", c: ["By exhaling gently through the nose into the mask", "By tightening the mask strap", "By holding their breath", "By swallowing repeatedly"], e: "The air space in the mask is compressed on descent. Breathing out a little through the nose adds air and equalises it. A tighter strap makes the squeeze worse, not better." },
+      fr: { s: "Comment un plongeur évite-t-il le placage de masque à la descente ?", c: ["En soufflant doucement par le nez dans le masque", "En serrant la sangle du masque", "En retenant sa respiration", "En avalant plusieurs fois"], e: "Le volume d'air du masque est comprimé à la descente. Souffler un peu par le nez ajoute de l'air et l'équilibre. Serrer la sangle aggrave le placage au lieu de l'éviter." },
+    }],
+  },
+  {
+    domain: "physiology", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "A diver working hard at depth breathes fast and shallow. What is the main risk?", c: ["A build-up of carbon dioxide leading to breathlessness and panic", "A lack of nitrogen in the tissues", "An immediate oxygen convulsion", "A blocked sinus"], e: "Fast, shallow breathing does not clear carbon dioxide well. The level rises, the diver feels out of breath and anxious, and the situation can turn into panic. The response is to stop, hold on to something and breathe slowly and deeply." },
+      fr: { s: "Un plongeur en plein effort en profondeur respire vite et superficiellement. Quel est le risque principal ?", c: ["Une accumulation de dioxyde de carbone menant à l'essoufflement et à la panique", "Un manque d'azote dans les tissus", "Une convulsion immédiate due à l'oxygène", "Un sinus bloqué"], e: "Une respiration rapide et superficielle élimine mal le dioxyde de carbone. Son taux monte, le plongeur se sent essoufflé et anxieux, et la situation peut tourner à la panique. Il faut s'arrêter, se tenir à quelque chose et respirer lentement et profondément." },
+    }],
+  },
+  {
+    domain: "physiology", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "Which of these is an early sign of hypothermia in a diver?", c: ["Uncontrollable shivering and clumsy hands", "Joint pain an hour after the dive", "Twitching lips and tunnel vision", "An itchy red rash on the shoulders"], e: "Shivering that will not stop and a loss of dexterity show that the body is losing heat faster than it produces it. The dive should end before the diver stops shivering, which is a sign of a more serious stage." },
+      fr: { s: "Lequel de ces signes annonce un début d'hypothermie chez un plongeur ?", c: ["Des frissons incontrôlables et des mains maladroites", "Une douleur articulaire une heure après la plongée", "Des lèvres qui tremblent et une vision en tunnel", "Une éruption rouge qui démange sur les épaules"], e: "Des frissons qui ne s'arrêtent pas et une perte de dextérité montrent que le corps perd plus de chaleur qu'il n'en produit. La plongée doit s'arrêter avant que le plongeur ne cesse de frissonner, signe d'un stade plus grave." },
+    }],
+  },
+  {
+    domain: "physiology", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "Why is heavy hyperventilation before a breath-hold dive dangerous?", c: ["It lowers carbon dioxide and delays the urge to breathe, so the diver can black out", "It fills the lungs with too much nitrogen", "It doubles the oxygen stored in the blood", "It causes decompression sickness"], e: "The urge to breathe comes mainly from carbon dioxide. Hyperventilating lowers it without adding much oxygen, so the diver can run out of oxygen and lose consciousness before feeling the need to surface." },
+      fr: { s: "Pourquoi une forte hyperventilation avant une apnée est-elle dangereuse ?", c: ["Elle abaisse le dioxyde de carbone et retarde l'envie de respirer : l'apnéiste peut perdre connaissance", "Elle remplit les poumons de trop d'azote", "Elle double l'oxygène stocké dans le sang", "Elle provoque un accident de décompression"], e: "L'envie de respirer vient surtout du dioxyde de carbone. L'hyperventilation le fait baisser sans ajouter beaucoup d'oxygène : l'apnéiste peut manquer d'oxygène et perdre connaissance avant de ressentir le besoin de remonter." },
+    }],
+  },
+  {
+    domain: "decompression", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "Two buddies' dive computers show different remaining no-stop times. Which one do they follow?", c: ["The more conservative one", "The more recent model", "The average of the two", "The one worn by the more experienced diver"], e: "The buddy pair stays together, so the dive is limited by the computer that allows the least time. Following the more generous one would take the other diver past their own limit." },
+      fr: { s: "Les ordinateurs de deux binômes affichent des temps sans palier différents. Lequel suivent-ils ?", c: ["Le plus conservateur", "Le modèle le plus récent", "La moyenne des deux", "Celui du plongeur le plus expérimenté"], e: "Le binôme reste ensemble : la plongée est donc limitée par l'ordinateur qui laisse le moins de temps. Suivre le plus généreux ferait dépasser sa propre limite à l'autre plongeur." },
+    }],
+  },
+  {
+    domain: "decompression", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "A diver's only computer stops working during a dive. What should they do?", c: ["End the dive with a slow ascent and a safety stop", "Finish the planned dive using the buddy's computer", "Ascend as fast as possible", "Stay at the same depth until it restarts"], e: "Without a record of depth and time the diver can no longer track their nitrogen loading. The dive ends: slow ascent with the buddy, safety stop if gas allows, and no further dive until the situation is clear." },
+      fr: { s: "Le seul ordinateur d'un plongeur tombe en panne pendant la plongée. Que doit-il faire ?", c: ["Mettre fin à la plongée par une remontée lente et un palier de sécurité", "Terminer la plongée prévue avec l'ordinateur du binôme", "Remonter le plus vite possible", "Rester à la même profondeur jusqu'à ce qu'il redémarre"], e: "Sans suivi de la profondeur et du temps, le plongeur ne peut plus connaître sa charge en azote. La plongée s'arrête : remontée lente avec le binôme, palier de sécurité si le gaz le permet, et pas d'autre plongée tant que la situation n'est pas claire." },
+    }],
+  },
+  {
+    domain: "decompression", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "When several dives are planned in one day, which should normally be the deepest?", c: ["The first", "The last", "The second", "It makes no difference"], e: "Starting with the deepest dive and going shallower afterwards is the usual conservative practice. It avoids adding a heavy nitrogen load on top of what remains from the earlier dives." },
+      fr: { s: "Quand plusieurs plongées sont prévues dans la journée, laquelle doit normalement être la plus profonde ?", c: ["La première", "La dernière", "La deuxième", "Cela n'a aucune importance"], e: "Commencer par la plongée la plus profonde et remonter ensuite est la pratique prudente habituelle. On évite ainsi d'ajouter une forte charge d'azote à celle qui reste des plongées précédentes." },
+    }],
+  },
+  {
+    domain: "decompression", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "When do the symptoms of decompression sickness usually appear?", c: ["Within minutes to a few hours after surfacing", "Only during the ascent", "Never less than 48 hours after the dive", "Only while the diver is still at depth"], e: "Most cases show up shortly after the dive, typically within the first hours, though some are delayed. Any unusual symptom after diving should be treated as a possible case until proven otherwise." },
+      fr: { s: "Quand les symptômes d'un accident de décompression apparaissent-ils le plus souvent ?", c: ["Dans les minutes ou les quelques heures qui suivent la sortie de l'eau", "Uniquement pendant la remontée", "Jamais moins de 48 heures après la plongée", "Uniquement tant que le plongeur est au fond"], e: "La plupart des cas se déclarent peu après la plongée, en général dans les premières heures, même si certains sont plus tardifs. Tout symptôme inhabituel après une plongée doit être traité comme un cas possible jusqu'à preuve du contraire." },
+    }],
+  },
+  {
+    domain: "decompression", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "What is a no-stop limit?", c: ["The longest time at a depth that still allows a direct ascent to the surface", "The deepest depth a diver is certified for", "The time needed between two dives", "The length of the safety stop"], e: "Within the no-stop limit the diver can ascend directly at the proper rate, without mandatory decompression stops. Beyond it, stops become compulsory." },
+      fr: { s: "Qu'est-ce qu'une limite sans palier ?", c: ["Le temps maximal à une profondeur qui permet encore une remontée directe en surface", "La profondeur maximale pour laquelle un plongeur est certifié", "Le temps nécessaire entre deux plongées", "La durée du palier de sécurité"], e: "Dans la limite sans palier, le plongeur peut remonter directement à la bonne vitesse, sans palier de décompression obligatoire. Au-delà, des paliers deviennent obligatoires." },
+    }],
+  },
+  {
+    domain: "decompression", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "A diver exceeds the no-stop limit by mistake and the computer shows a mandatory stop. What should they do?", c: ["Carry out the stop shown before surfacing, gas permitting", "Surface at once to save gas", "Go back down to the maximum depth", "Ignore it if they feel fine"], e: "A mandatory stop is not optional: skipping it sharply raises the risk of decompression sickness. The diver ascends to the stop depth, completes it while watching their gas, then surfaces and stops diving for the day." },
+      fr: { s: "Un plongeur dépasse par erreur la limite sans palier et l'ordinateur affiche un palier obligatoire. Que doit-il faire ?", c: ["Effectuer le palier indiqué avant de faire surface, si le gaz le permet", "Faire surface tout de suite pour économiser le gaz", "Redescendre à la profondeur maximale", "L'ignorer s'il se sent bien"], e: "Un palier obligatoire n'est pas facultatif : le sauter augmente nettement le risque d'accident de décompression. Le plongeur remonte à la profondeur du palier, l'effectue en surveillant son gaz, puis fait surface et arrête de plonger pour la journée." },
+    }],
+  },
+  {
+    domain: "equipment", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "Why should a cylinder valve be opened slowly?", c: ["To avoid a sudden pressure surge in the regulator and gauge", "To save gas", "To let the cylinder cool down", "To check the buoyancy compensator"], e: "Opening the valve slowly lets the pressure build gradually in the first stage, the hoses and the pressure gauge, which protects them from a shock." },
+      fr: { s: "Pourquoi faut-il ouvrir lentement le robinet d'une bouteille ?", c: ["Pour éviter un coup de pression brutal dans le détendeur et le manomètre", "Pour économiser le gaz", "Pour laisser la bouteille refroidir", "Pour vérifier le gilet stabilisateur"], e: "Ouvrir lentement laisse la pression monter progressivement dans le premier étage, les flexibles et le manomètre, ce qui les protège d'un choc." },
+    }],
+  },
+  {
+    domain: "equipment", safety: false, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "What does the second stage of a regulator do?", c: ["It delivers gas at the surrounding pressure when the diver inhales", "It reduces cylinder pressure to an intermediate pressure", "It measures the gas left in the cylinder", "It inflates the buoyancy compensator"], e: "The first stage lowers cylinder pressure to an intermediate pressure. The second stage, in the mouth, brings it down to the surrounding pressure and supplies it on demand." },
+      fr: { s: "Que fait le deuxième étage d'un détendeur ?", c: ["Il délivre le gaz à la pression ambiante quand le plongeur inspire", "Il réduit la pression de la bouteille à une pression intermédiaire", "Il mesure le gaz restant dans la bouteille", "Il gonfle le gilet stabilisateur"], e: "Le premier étage abaisse la pression de la bouteille à une pression intermédiaire. Le deuxième étage, en bouche, la ramène à la pression ambiante et la fournit à la demande." },
+    }],
+  },
+  {
+    domain: "equipment", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "What is the alternate air source for?", c: ["To supply gas to a diver who has run out", "To inflate a lifting bag", "To breathe a different gas mix", "To replace the pressure gauge"], e: "The alternate second stage lets a diver share gas with a buddy who is out of gas while both ascend. It must be easy to find and to hand over." },
+      fr: { s: "À quoi sert la source d'air de secours (octopus) ?", c: ["À fournir du gaz à un plongeur qui n'en a plus", "À gonfler un parachute de relevage", "À respirer un autre mélange", "À remplacer le manomètre"], e: "Le deuxième étage de secours permet de partager son gaz avec un binôme en panne pendant que les deux remontent. Il doit être facile à trouver et à donner." },
+    }],
+  },
+  {
+    domain: "equipment", safety: false, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "Why is equipment rinsed in fresh water after a sea dive?", c: ["To remove salt and sand that corrode and wear it", "To cool it down", "To recalibrate the pressure gauge", "To remove nitrogen from the hoses"], e: "Salt crystals and sand damage valves, zips and moving parts as they dry. Rinsing soon after the dive, then drying in the shade, makes the equipment last and keeps it reliable." },
+      fr: { s: "Pourquoi rince-t-on le matériel à l'eau douce après une plongée en mer ?", c: ["Pour enlever le sel et le sable qui le corrodent et l'usent", "Pour le refroidir", "Pour réétalonner le manomètre", "Pour enlever l'azote des flexibles"], e: "Les cristaux de sel et le sable abîment les soupapes, les fermetures et les pièces mobiles en séchant. Rincer rapidement après la plongée, puis sécher à l'ombre, prolonge la vie du matériel et le garde fiable." },
+    }],
+  },
+  {
+    domain: "equipment", safety: false, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "What does a dive computer track to estimate nitrogen loading?", c: ["Depth and time throughout the dive", "The diver's heart rate only", "The water temperature only", "The pressure left in the cylinder only"], e: "The computer samples depth continuously and applies a decompression model over time. It follows the real profile rather than assuming the whole dive was spent at the maximum depth." },
+      fr: { s: "Que suit un ordinateur de plongée pour estimer la charge en azote ?", c: ["La profondeur et le temps tout au long de la plongée", "Uniquement le rythme cardiaque du plongeur", "Uniquement la température de l'eau", "Uniquement la pression restante dans la bouteille"], e: "L'ordinateur mesure la profondeur en continu et applique un modèle de décompression dans le temps. Il suit le profil réel au lieu de supposer que toute la plongée s'est déroulée à la profondeur maximale." },
+    }],
+  },
+  {
+    domain: "equipment", safety: false, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "Why should a cylinder never be emptied completely?", c: ["So that water and contaminants cannot get inside", "Because it would float away", "Because the valve would lock shut", "Because the next fill would cost more"], e: "A little pressure left inside keeps water out through the valve. Moisture in a cylinder causes corrosion and can contaminate the breathing gas." },
+      fr: { s: "Pourquoi ne faut-il jamais vider complètement une bouteille ?", c: ["Pour que l'eau et les contaminants ne puissent pas y entrer", "Parce qu'elle s'envolerait", "Parce que le robinet se bloquerait", "Parce que le gonflage suivant coûterait plus cher"], e: "Un peu de pression à l'intérieur empêche l'eau d'entrer par le robinet. L'humidité dans une bouteille provoque de la corrosion et peut contaminer le gaz respiré." },
+    }],
+  },
+  {
+    domain: "environment", safety: false, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "What is the main effect of a plankton bloom on a dive?", c: ["Reduced visibility", "A stronger current", "Colder water at the surface", "Higher waves"], e: "A plankton bloom fills the water with tiny organisms that scatter light. Visibility drops, sometimes only in the upper layer, and buddy contact needs more attention." },
+      fr: { s: "Quel est le principal effet d'une prolifération de plancton sur une plongée ?", c: ["Une visibilité réduite", "Un courant plus fort", "Une eau plus froide en surface", "Des vagues plus hautes"], e: "Une prolifération de plancton remplit l'eau de minuscules organismes qui diffusent la lumière. La visibilité baisse, parfois seulement dans la couche supérieure, et le contact avec le binôme demande plus d'attention." },
+    }],
+  },
+  {
+    domain: "environment", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "What is the best preparation before diving an unfamiliar site?", c: ["Getting an orientation from someone who knows the site", "Diving deeper than usual to see more", "Going in alone first to look around", "Using less weight than usual"], e: "Local knowledge covers what a map does not show: currents, entry and exit points, hazards and the best time to dive. A local orientation is the standard precaution for a new site." },
+      fr: { s: "Quelle est la meilleure préparation avant de plonger sur un site inconnu ?", c: ["Se faire présenter le site par quelqu'un qui le connaît", "Plonger plus profond que d'habitude pour en voir plus", "Y aller d'abord seul pour repérer", "Prendre moins de lest que d'habitude"], e: "La connaissance locale couvre ce qu'une carte ne montre pas : courants, points de mise à l'eau et de sortie, dangers et meilleur moment pour plonger. Une présentation locale est la précaution habituelle sur un nouveau site." },
+    }],
+  },
+  {
+    domain: "environment", safety: false, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "What is slack water?", c: ["The short period around high or low tide when the tidal current is weakest", "The calm layer below a thermocline", "The area sheltered behind a reef", "Water with no waves at the surface"], e: "As the tide turns, the tidal current slows, stops and reverses. This short window is often the safest time to dive a site exposed to tidal currents." },
+      fr: { s: "Qu'est-ce que l'étale ?", c: ["Le court moment autour de la pleine ou de la basse mer où le courant de marée est le plus faible", "La couche calme sous une thermocline", "La zone abritée derrière un récif", "Une eau sans vagues en surface"], e: "Quand la marée s'inverse, le courant ralentit, s'arrête puis repart dans l'autre sens. Ce court créneau est souvent le moment le plus sûr pour plonger sur un site exposé aux courants de marée." },
+    }],
+  },
+  {
+    domain: "environment", safety: false, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "What creates most waves at sea?", c: ["Wind blowing over the surface", "The pull of the moon", "Differences in water temperature", "Boat traffic"], e: "Waves are mostly made by wind. Their size depends on the wind's strength, how long it blows and the distance over which it blows. Tides are caused by the moon and the sun, which is a different phenomenon." },
+      fr: { s: "Qu'est-ce qui crée la plupart des vagues en mer ?", c: ["Le vent qui souffle sur la surface", "L'attraction de la lune", "Les différences de température de l'eau", "Le passage des bateaux"], e: "Les vagues sont surtout dues au vent. Leur taille dépend de sa force, de sa durée et de la distance sur laquelle il souffle. Les marées, elles, sont dues à la lune et au soleil : c'est un autre phénomène." },
+    }],
+  },
+  {
+    domain: "environment", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "How are most injuries from marine life avoided?", c: ["By not touching anything and watching where hands and knees go", "By swimming quickly past every animal", "By feeding the animals to calm them", "By diving only at night"], e: "Almost all marine life injuries are defensive: the animal was touched, cornered or stepped on. Good buoyancy, hands kept to oneself and attention to the surroundings prevent most of them." },
+      fr: { s: "Comment évite-t-on la plupart des blessures dues à la faune marine ?", c: ["En ne touchant à rien et en regardant où l'on pose les mains et les genoux", "En nageant vite devant chaque animal", "En nourrissant les animaux pour les calmer", "En ne plongeant que de nuit"], e: "Presque toutes les blessures dues à la faune sont défensives : l'animal a été touché, coincé ou piétiné. Une bonne flottabilité, des mains qui ne touchent à rien et de l'attention à l'environnement en évitent la plupart." },
+    }],
+  },
+  {
+    domain: "environment", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "Why is an overhead environment such as a cave or the inside of a wreck more hazardous?", c: ["A direct ascent to the surface is not possible", "The water is always colder", "The pressure is higher than at the same depth outside", "Narcosis starts shallower"], e: "In open water the surface is always directly above. Under a ceiling the diver must first find the way out, which makes any gas problem, loss of visibility or disorientation far more serious. It requires specific training and equipment." },
+      fr: { s: "Pourquoi un milieu sous plafond, comme une grotte ou l'intérieur d'une épave, est-il plus dangereux ?", c: ["La remontée directe vers la surface n'est pas possible", "L'eau y est toujours plus froide", "La pression y est plus forte qu'à la même profondeur dehors", "La narcose commence moins profond"], e: "En pleine eau, la surface est toujours juste au-dessus. Sous un plafond, le plongeur doit d'abord trouver la sortie : tout problème de gaz, de visibilité ou d'orientation devient bien plus grave. Cela demande une formation et un équipement spécifiques." },
+    }],
+  },
+  {
+    domain: "skills", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "A diver loses sight of their buddy underwater. What is the usual procedure?", c: ["Look around for about a minute, then ascend safely and reunite at the surface", "Continue the dive alone as planned", "Wait on the bottom until the buddy comes back", "Descend deeper to get a wider view"], e: "A short search, including looking up and for bubbles, is followed by a normal ascent. If both divers do the same, they meet at the surface within minutes." },
+      fr: { s: "Un plongeur perd son binôme de vue sous l'eau. Quelle est la procédure habituelle ?", c: ["Chercher autour de soi environ une minute, puis remonter normalement et se retrouver en surface", "Continuer seul la plongée prévue", "Attendre au fond que le binôme revienne", "Descendre plus profond pour avoir une vue plus large"], e: "Une courte recherche, en regardant aussi vers le haut et en cherchant les bulles, est suivie d'une remontée normale. Si les deux plongeurs font de même, ils se retrouvent en surface en quelques minutes." },
+    }],
+  },
+  {
+    domain: "skills", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "Which behaviour suggests a diver at the surface is panicking rather than simply tired?", c: ["They push off their mask and regulator, struggle high in the water and do not respond", "They float on their back and wave slowly", "They hold the line and breathe through the snorkel", "They ask for help with their fins"], e: "A tired diver can still talk, follow instructions and help themselves. A panicking diver rejects their equipment, fights to get out of the water and does not listen, which makes them dangerous to approach." },
+      fr: { s: "Quel comportement indique qu'un plongeur en surface panique plutôt qu'il n'est simplement fatigué ?", c: ["Il arrache son masque et son détendeur, se débat pour sortir de l'eau et ne répond pas", "Il flotte sur le dos et fait signe lentement", "Il tient le bout et respire au tuba", "Il demande de l'aide pour ses palmes"], e: "Un plongeur fatigué peut encore parler, suivre des consignes et s'aider lui-même. Un plongeur paniqué rejette son équipement, lutte pour sortir de l'eau et n'écoute pas, ce qui le rend dangereux à approcher." },
+    }],
+  },
+  {
+    domain: "skills", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "When leading a group underwater, where should the least experienced divers be?", c: ["Close to the leader", "At the back of the group", "On their own to one side", "Above the group"], e: "Keeping the divers most likely to need help within reach lets the leader see a problem early and act at once." },
+      fr: { s: "Quand on guide une palanquée, où doivent se trouver les plongeurs les moins expérimentés ?", c: ["Près du guide", "À l'arrière du groupe", "Seuls sur le côté", "Au-dessus du groupe"], e: "Garder à portée de main les plongeurs les plus susceptibles d'avoir besoin d'aide permet au guide de voir un problème tôt et d'agir aussitôt." },
+    }],
+  },
+  {
+    domain: "skills", safety: true, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "Why is a turn-around pressure agreed before the dive?", c: ["To keep enough gas for the return, the ascent, the safety stop and a reserve", "To make every dive last the same time", "To avoid having to check the gauge during the dive", "To use up the cylinder completely"], e: "Turning the dive at an agreed pressure means the way back and the ascent are covered with a margin, including for a buddy who may need to share gas." },
+      fr: { s: "Pourquoi convient-on d'une pression de demi-tour avant la plongée ?", c: ["Pour garder assez de gaz pour le retour, la remontée, le palier de sécurité et une réserve", "Pour que toutes les plongées durent le même temps", "Pour ne pas avoir à regarder le manomètre pendant la plongée", "Pour vider complètement la bouteille"], e: "Faire demi-tour à une pression convenue garantit que le retour et la remontée sont couverts avec une marge, y compris pour un binôme qui aurait besoin de partager le gaz." },
+    }],
+  },
+  {
+    domain: "skills", safety: true, calc: false, difficulty: 2,
+    variants: [{
+      units: "any",
+      en: { s: "You bring an unresponsive diver to the surface. What do you do first?", c: ["Make both of you positively buoyant and call for help", "Remove all their equipment before anything else", "Swim them to shore without stopping", "Take them back down for a safety stop"], e: "At the surface the priority is to keep the diver's airway out of the water and get help coming. Positive buoyancy for both comes first, then checking for breathing and starting rescue breaths if trained to do so." },
+      fr: { s: "Vous ramenez en surface un plongeur inconscient. Que faites-vous en premier ?", c: ["Assurer une flottabilité positive pour vous deux et appeler à l'aide", "Lui retirer tout son équipement avant tout", "Le remorquer jusqu'à la côte sans s'arrêter", "Le redescendre pour un palier de sécurité"], e: "En surface, la priorité est de garder les voies aériennes du plongeur hors de l'eau et de faire venir de l'aide. On assure d'abord la flottabilité des deux, puis on vérifie la respiration et on commence les insufflations si l'on y est formé." },
+    }],
+  },
+  {
+    domain: "skills", safety: false, calc: false, difficulty: 1,
+    variants: [{
+      units: "any",
+      en: { s: "What is the main purpose of a debriefing after a dive?", c: ["To review what went well, what did not, and what to do differently", "To decide who was at fault", "To fill in the logbooks faster", "To plan the next day's lunch"], e: "A short debriefing turns the dive into experience: the group shares what they saw, problems are discussed while they are fresh, and the leader gives constructive feedback." },
+      fr: { s: "Quel est le but principal d'un débriefing après une plongée ?", c: ["Revenir sur ce qui s'est bien passé, ce qui a moins bien marché et ce qu'il faut changer", "Décider qui est en faute", "Remplir plus vite les carnets", "Organiser le repas du lendemain"], e: "Un court débriefing transforme la plongée en expérience : le groupe partage ce qu'il a vu, les problèmes sont discutés à chaud et le guide donne un retour constructif." },
+    }],
+  },
 ];
