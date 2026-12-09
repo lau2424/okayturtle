@@ -53,6 +53,28 @@ export async function lockCenter(tx: Tx, centerId: number): Promise<{ status: st
 }
 
 /**
+ * Quand le stock d'un palier passe sous le nombre d'invitations en attente (lot expiré, remboursé ou contesté),
+ * les invitations en attente les plus récentes sont annulées jusqu'à revenir à zéro (règles 4, 37 et 39).
+ * À appeler dans une transaction, après lockCenter. Retourne les adresses annulées, pour prévenir le centre.
+ */
+export async function cancelExcessInvitations(tx: Tx, centerId: number, tier: AccessTier): Promise<string[]> {
+  const st = (await getCenterStock(centerId, tx))[tier];
+  const excess = st.pending - st.stock;
+  if (excess <= 0) return [];
+  const rows = await tx.execute<{ email: string }>(sql`
+    update center_invitations set status = 'cancelled'
+    where id in (
+      select id from center_invitations
+      where center_id = ${centerId} and tier = ${tier} and status = 'pending' and expires_at > now()
+      order by sent_at desc, id desc
+      limit ${excess}
+    )
+    returning email
+  `);
+  return rows.map((r) => r.email);
+}
+
+/**
  * Prend une unité dans le lot du palier qui expire le plus tôt (règle 3) et l'inscrit au journal.
  * À appeler dans une transaction, après lockCenter. Retourne le lot débité, ou null s'il n'y a plus de stock.
  */

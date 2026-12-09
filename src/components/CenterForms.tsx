@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { applyCenterAction, closeCenterAction, extendStudentAction, sendInvitationsAction, type CenterFormState, type InviteFormState } from "@/app/center-actions";
+import { applyCenterAction, centerSettingsAction, closeCenterAction, extendStudentAction, refundAction, sendInvitationsAction, type CenterFormState, type InviteFormState } from "@/app/center-actions";
 import type { FormState } from "@/app/actions";
 
 type ApplyLabels = {
@@ -183,6 +183,55 @@ export function ExtendForm({
         </select>
       )}
       <ExtendButton label={usable.length === 1 ? `${labels.extend} · ${usable[0].name}` : labels.extend} aria={`${labels.extend} : ${email}`} />
+    </form>
+  );
+}
+
+function SubmitOnce({ label, className }: { label: string; className: string }) {
+  // Désactivé pendant l'envoi : un double clic ne lance pas deux demandes.
+  const { pending } = useFormStatus();
+  return <button className={className} type="submit" disabled={pending}>{label}</button>;
+}
+
+/** Confirmation du remboursement d'un lot (règle 34). Le nombre d'unités et le montant sont recalculés par le serveur. */
+export function RefundForm({ lang, order, label }: { lang: string; order: string; label: string }) {
+  return (
+    <form action={refundAction}>
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="order" value={order} />
+      <SubmitOnce label={label} className="btn btn-primary" />
+    </form>
+  );
+}
+
+/** Réglages du centre (écran C10) : nom affiché et langue des e-mails, appliqués tout de suite. */
+export function CenterSettingsForm({
+  lang, locales, values, labels,
+}: {
+  lang: string;
+  locales: { code: string; name: string }[];
+  values: { name: string; emailLocale: string };
+  labels: { name: string; emailLocale: string; hint: string; save: string; saved: string; errors: Record<string, string> };
+}) {
+  const [state, action, pending] = useActionState<CenterFormState, FormData>(centerSettingsAction, null);
+  const v = { ...values, ...state?.values };
+  return (
+    <form key={state?.n ?? 0} action={action} className="stack">
+      <input type="hidden" name="lang" value={lang} />
+      <p className="muted">{labels.hint}</p>
+      <div>
+        <label className="label" htmlFor="settings-name">{labels.name}</label>
+        <input className="field" id="settings-name" name="name" required minLength={2} maxLength={80} defaultValue={v.name} autoComplete="organization" />
+      </div>
+      <div>
+        <label className="label" htmlFor="settings-locale">{labels.emailLocale}</label>
+        <select className="field" id="settings-locale" name="emailLocale" defaultValue={v.emailLocale}>
+          {locales.map((l) => (<option key={l.code} value={l.code}>{l.name}</option>))}
+        </select>
+      </div>
+      {state?.error && <p className="notice notice-warn" role="alert">{labels.errors[state.error] ?? labels.errors.generic}</p>}
+      {!state?.error && state?.values?.saved && <p className="notice" role="status">{labels.saved}</p>}
+      <p><button className="btn btn-light" type="submit" disabled={pending}>{labels.save}</button></p>
     </form>
   );
 }

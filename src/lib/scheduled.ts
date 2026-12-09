@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { runMaintenance } from "./maintenance";
+import { runCenterTasks } from "./dal/center-tasks";
 
 /**
  * Secret de la tâche planifiée. Comparé en temps constant, sur des empreintes de même longueur.
@@ -14,7 +15,9 @@ export function cronAuthorized(header: string | null): boolean {
   return timingSafeEqual(given, expected);
 }
 
-/** Traitements de l'heure. Les tâches des centres de plongée s'ajouteront ici. */
+/** Traitements de l'heure : ménage, puis tâches des centres de plongée (expirations, rappels, alertes). */
 export async function runHourlyTasks(): Promise<void> {
   await runMaintenance();
+  const report = await runCenterTasks();
+  console.log(`[cron] centres : ${JSON.stringify(report)}`);
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "../db";
 import { hashToken, newPublicId, newSecretToken } from "../ids";
 import { adminEmails, appUrl, canonicalEmail } from "../config";
@@ -20,9 +20,9 @@ const TIER_LABEL: Record<string, Record<AccessTier, string>> = {
   en: { divemaster: "Divemaster", instructor: "Instructor (Divemaster included)" },
   fr: { divemaster: "Divemaster", instructor: "Moniteur (Divemaster inclus)" },
 };
-const tierLabel = (locale: string, tier: AccessTier) => (TIER_LABEL[locale] ?? TIER_LABEL.en)[tier];
+export const tierLabel = (locale: string, tier: AccessTier) => (TIER_LABEL[locale] ?? TIER_LABEL.en)[tier];
 
-function invitationUrl(locale: string, token: string): string {
+export function invitationUrl(locale: string, token: string): string {
   return `${appUrl()}/${locale}/invite?token=${token}`;
 }
 
@@ -164,7 +164,7 @@ export async function resendInvitation(centerId: number, actorUserId: number, in
     const tokenHash = hashToken(token);
     await tx
       .update(schema.centerInvitations)
-      .set({ tokenHash, status: "pending", expiresAt: new Date(Date.now() + INVITATION_DAYS * DAY_MS), sentAt: new Date(), reminderSentAt: null })
+      .set({ tokenHash, reminderTokenHash: null, status: "pending", expiresAt: new Date(Date.now() + INVITATION_DAYS * DAY_MS), sentAt: new Date(), reminderSentAt: null })
       .where(eq(schema.centerInvitations.id, inv.id));
     const key = tokenHash.slice(0, 32);
     return {
@@ -240,7 +240,13 @@ export type InvitationView = {
   account: AccountState;
 };
 
-async function viewWhere(where: ReturnType<typeof eq>): Promise<InvitationView | null> {
+/** Invitation désignée par un jeton : celui de l'invitation ou celui du rappel. */
+function byTokenHash(token: string): SQL {
+  const h = hashToken(token);
+  return or(eq(schema.centerInvitations.tokenHash, h), eq(schema.centerInvitations.reminderTokenHash, h))!;
+}
+
+async function viewWhere(where: SQL): Promise<InvitationView | null> {
   const [row] = await db
     .select({
       publicId: schema.centerInvitations.publicId, email: schema.centerInvitations.email, tier: schema.centerInvitations.tier,
@@ -274,7 +280,7 @@ async function viewWhere(where: ReturnType<typeof eq>): Promise<InvitationView |
 
 /** Invitation lue depuis le lien de l'e-mail. Ne consomme rien : ouvrir la page n'active pas (règle 15). */
 export function getInvitationByToken(token: string): Promise<InvitationView | null> {
-  return viewWhere(eq(schema.centerInvitations.tokenHash, hashToken(token)));
+  return viewWhere(byTokenHash(token));
 }
 
 /** Invitation lue par son identifiant public, pour un compte connecté qui revient après le lien magique. */
@@ -297,7 +303,7 @@ export async function activateInvitation(
   by: { token: string } | { publicId: string; sessionUserId: number },
   opts: { share: boolean; applyLevel: boolean; locale: string },
 ): Promise<ActivationResult> {
-  const where = "token" in by ? eq(schema.centerInvitations.tokenHash, hashToken(by.token)) : eq(schema.centerInvitations.publicId, by.publicId);
+  const where = "token" in by ? byTokenHash(by.token) : eq(schema.centerInvitations.publicId, by.publicId);
 
   return db.transaction(async (tx) => {
     // Ordre des verrous, le même partout : le centre, puis l'invitation. Sinon une activation et un renvoi

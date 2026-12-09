@@ -7,7 +7,7 @@ import { canonicalEmail } from "../src/lib/config";
 import { openEntitlement } from "../src/lib/dal/entitlements";
 import { getAccess } from "../src/lib/dal/access";
 import { cronAuthorized } from "../src/lib/scheduled";
-import { applyForCenter, closeMyCenter, getMyCenter, managesOpenCenter } from "../src/lib/dal/centers";
+import { applyForCenter, closeMyCenter, getMyCenter, managesOpenCenter, updateMyCenterSettings } from "../src/lib/dal/centers";
 import { applyCenterDecision, suspendCentersOfBlockedUser } from "../src/lib/dal/center-decisions";
 import { runMaintenance } from "../src/lib/maintenance";
 import type { CurrentUser } from "../src/lib/dal/auth";
@@ -18,6 +18,9 @@ import { activateInvitation, cancelInvitation, getInvitationByPublicId, getInvit
 import { parseInviteList } from "../src/lib/invite-list";
 import { extendStudent, getStudentProgress, listCenterStudents, listMyAccessPeriods, listMyCenters, setShareConsent } from "../src/lib/dal/center-students";
 import { hashToken } from "../src/lib/ids";
+import { previewRefund, requestRefund } from "../src/lib/dal/center-refunds";
+import { runCenterTasks } from "../src/lib/dal/center-tasks";
+import { applyGift, computeCenterIndicators } from "../src/lib/dal/center-admin-core";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -457,6 +460,158 @@ async function main() {
   const extSusp = await extendStudent(hc, host.id, student3.publicId, "divemaster");
   check("centre suspendu : pas de prolongation", !extSusp.ok && extSusp.reason === "not-approved");
   await applyCenterDecision(adminRow.id, hostPid, "reactivate", "");
+
+  // --- Étape 6 : remboursement, contestation, expiration, rappels, alertes ---
+  await db.execute(sql`delete from rate_limits where key like 'center:%'`);
+  const rfRow = await makeUser("rembourse");
+  const rf = asCurrent(rfRow);
+  await applyForCenter(rf, { ...centerInput, name: "Centre Remboursé" });
+  const rfPid = (await centerStatus(rf.id)).publicId;
+  await applyCenterDecision(adminRow.id, rfPid, "approve", "");
+  const [rfCenter] = await db.select().from(schema.diveCenters).where(eq(schema.diveCenters.publicId, rfPid));
+  const rc = rfCenter.id;
+  const rfList = (...names: string[]) => parseInviteList(names.map(em).join("\n"), rf.email);
+  const journalOf = async (orderId: number) =>
+    Number((await db.execute<{ s: number }>(sql`select coalesce(sum(quantity), 0)::int as s from center_unit_movements where order_id = ${orderId}`))[0].s);
+  const lotRow = async (orderId: number) => (await db.select().from(schema.centerOrders).where(eq(schema.centerOrders.id, orderId)))[0];
+  const leftOf = (l: { packSize: number; unitsUsed: number; unitsRefunding: number; unitsRefunded: number }) => l.packSize - l.unitsUsed - l.unitsRefunding - l.unitsRefunded;
+
+  // Lot de 10 acheté (paiement simulé), une invitation activée, une en attente.
+  check("remboursement : achat d'un lot de 10", (await createCenterCheckout(rf, "divemaster", 10, "fr")).ok);
+  const [rfLot] = await db.select().from(schema.centerOrders).where(eq(schema.centerOrders.centerId, rc));
+  await sendInvitations(rc, rf.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: rfList("rf-active", "rf-attente") });
+  const rfInvs = await listCenterInvitations(rc);
+  const rfTok = "tok_rf_" + newPublicId();
+  await db.update(schema.centerInvitations).set({ tokenHash: hashToken(rfTok) }).where(eq(schema.centerInvitations.publicId, rfInvs.find((i) => i.email === em("rf-active"))!.publicId));
+  check("remboursement : une activation avant", (await activateInvitation({ token: rfTok }, { share: false, applyLevel: true, locale: "fr" })).ok);
+  const prev = await previewRefund(rc, rfLot.publicId);
+  check("remboursement : aperçu, 9 unités, 9/10 du montant payé, 1 invitation annoncée", prev?.units === 9 && prev.amountCents === 14535 && prev.cancelInvitations === 1, JSON.stringify(prev));
+  check("remboursement : aperçu refusé à un autre centre", (await previewRefund(hc, rfLot.publicId)) === null);
+  const refund = await requestRefund(rc, rf.id, rfLot.publicId);
+  check("remboursement : accepté, 9 unités, 1 invitation annulée", refund.ok && refund.units === 9 && refund.cancelled === 1, JSON.stringify(refund));
+  const rfAfter = await lotRow(rfLot.id);
+  check("remboursement : unités remboursées, montant enregistré, accès activé intact", rfAfter.unitsRefunded === 9 && rfAfter.unitsRefunding === 0 && rfAfter.unitsUsed === 1 && rfAfter.amountRefundedCents === 14535);
+  st = await getCenterStock(rc);
+  check("remboursement : stock et attente à zéro", st.divemaster.stock === 0 && st.divemaster.pending === 0);
+  check("remboursement : journal du lot égal à ses unités restantes", (await journalOf(rfLot.id)) === leftOf(rfAfter), String(await journalOf(rfLot.id)));
+  check("remboursement : rien de plus à rembourser", !(await requestRefund(rc, rf.id, rfLot.publicId)).ok);
+  check("remboursement : l'accès activé reste ouvert", (await listCenterStudents(rc)).length === 1);
+
+  // Après 14 jours : plus de remboursement.
+  check("remboursement : achat d'un second lot", (await createCenterCheckout(rf, "divemaster", 10, "fr")).ok);
+  const [rfLot2] = await db.select().from(schema.centerOrders).where(and(eq(schema.centerOrders.centerId, rc), eq(schema.centerOrders.unitsRefunded, 0)));
+  await db.update(schema.centerOrders).set({ paidAt: new Date(Date.now() - 15 * DAY) }).where(eq(schema.centerOrders.id, rfLot2.id));
+  check("remboursement : refusé après 14 jours", (await previewRefund(rc, rfLot2.publicId)) === null && !(await requestRefund(rc, rf.id, rfLot2.publicId)).ok);
+
+  // Stripe refuse : les unités reviennent, les invitations ne sont pas touchées (règle 35).
+  const intent = "pi_smoke_" + newPublicId();
+  const [instLot] = await db.insert(schema.centerOrders).values({
+    publicId: newPublicId(), centerId: rc, tier: "instructor", packSize: 10, unitPriceCents: 1000, amountCents: 10000, currency: "eur",
+    status: "paid", paidAt: new Date(), expiresAt: new Date(Date.now() + 365 * DAY), stripePaymentIntentId: intent,
+  }).returning();
+  await db.insert(schema.centerUnitMovements).values({ centerId: rc, orderId: instLot.id, kind: "credit", quantity: 10 });
+  const eight = Array.from({ length: 8 }, (_, i) => `rf-inst-${i}`);
+  check("remboursement manuel : 8 invitations moniteur", (await sendInvitations(rc, rf.id, { tier: "instructor", levelPublicId: null, locale: "fr", list: rfList(...eight) })).ok);
+  const failedRefund = await requestRefund(rc, rf.id, instLot.publicId);
+  const instBack = await lotRow(instLot.id);
+  st = await getCenterStock(rc);
+  check("remboursement refusé : échec annoncé, unités revenues au stock", !failedRefund.ok && failedRefund.reason === "failed" && instBack.unitsRefunding === 0 && st.instructor.stock === 10);
+  check("remboursement refusé : invitations intactes", st.instructor.pending === 8);
+  check("remboursement refusé : journal cohérent", (await journalOf(instLot.id)) === 10);
+
+  // Remboursement fait à la main dans Stripe : webhook avec le montant cumulé (règle 36).
+  const refundEvt = (id: string, cumul: number) => ({ id, type: "charge.refunded", data: { object: { payment_intent: intent, amount_refunded: cumul, refunded: cumul >= 10000 } } }) as never;
+  await handleStripeEvent(refundEvt("evt_c_rf1_" + instLot.publicId, 3000));
+  await handleStripeEvent(refundEvt("evt_c_rf1_" + instLot.publicId, 3000));
+  await handleStripeEvent(refundEvt("evt_c_rf1b_" + instLot.publicId, 3000));
+  let instL = await lotRow(instLot.id);
+  st = await getCenterStock(rc);
+  check("remboursement manuel : 3 unités retirées, une seule fois", instL.unitsRefunded === 3 && instL.amountRefundedCents === 3000 && st.instructor.stock === 7, `${instL.unitsRefunded} ${st.instructor.stock}`);
+  check("remboursement manuel : 1 invitation en trop annulée (la plus récente)", st.instructor.pending === 7
+    && (await listCenterInvitations(rc)).find((i) => i.email === em("rf-inst-7"))?.state === "cancelled");
+  await handleStripeEvent(refundEvt("evt_c_rf2_" + instLot.publicId, 5000));
+  instL = await lotRow(instLot.id);
+  check("remboursement manuel : cumul à 5 000, 5 unités remboursées", instL.unitsRefunded === 5 && (await getCenterStock(rc)).instructor.pending === 5);
+  check("remboursement manuel : journal du lot égal à ses unités restantes", (await journalOf(instLot.id)) === leftOf(instL), `${await journalOf(instLot.id)} / ${leftOf(instL)}`);
+  const [candidateOrders] = await db.execute<{ n: number }>(sql`select count(*)::int as n from orders where stripe_payment_intent_id = ${intent}`);
+  check("remboursement d'un lot : aucun achat candidat touché", Number(candidateOrders.n) === 0);
+
+  // Contestation (règle 39) : unités restantes retirées, invitations en trop annulées, centre suspendu, accès ouverts gardés.
+  await handleStripeEvent({ id: "evt_c_dsp_" + instLot.publicId, type: "charge.dispute.created", data: { object: { payment_intent: intent } } } as never);
+  instL = await lotRow(instLot.id);
+  st = await getCenterStock(rc);
+  check("contestation : lot contesté, hors stock", instL.status === "disputed" && st.instructor.stock === 0);
+  check("contestation : invitations en attente annulées", st.instructor.pending === 0);
+  check("contestation : centre suspendu", (await centerStatus(rf.id)).status === "suspended");
+  check("contestation : accès déjà activé conservé", (await listCenterStudents(rc)).length === 1);
+  const [dspMove] = await db.execute<{ q: number }>(sql`select quantity as q from center_unit_movements where order_id = ${instLot.id} and kind = 'dispute'`);
+  check("contestation : retrait inscrit au journal", Number(dspMove?.q) === -5);
+  await applyCenterDecision(adminRow.id, rfPid, "reactivate", "");
+
+  // Tâches de l'heure : expiration d'un lot (règle 4).
+  const [expLot] = await db.insert(schema.centerOrders).values({
+    publicId: newPublicId(), centerId: rc, tier: "instructor", packSize: 3, unitPriceCents: 1000, amountCents: 3000, currency: "eur",
+    status: "paid", paidAt: new Date(), expiresAt: new Date(Date.now() + 365 * DAY),
+  }).returning();
+  await db.insert(schema.centerUnitMovements).values({ centerId: rc, orderId: expLot.id, kind: "credit", quantity: 3 });
+  await sendInvitations(rc, rf.id, { tier: "instructor", levelPublicId: null, locale: "fr", list: rfList("rf-exp-1", "rf-exp-2") });
+  await db.update(schema.centerOrders).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.centerOrders.id, expLot.id));
+  check("expiration : stock tombé à zéro, invitations encore en attente", (await getCenterStock(rc)).instructor.stock === 0 && (await getCenterStock(rc)).instructor.pending === 2);
+  await runCenterTasks();
+  check("expiration : invitations en trop annulées par la tâche", (await getCenterStock(rc)).instructor.pending === 0);
+  check("expiration : unités perdues inscrites au journal", (await journalOf(expLot.id)) === 0);
+  await runCenterTasks();
+  const [expMoves] = await db.execute<{ n: number }>(sql`select count(*)::int as n from center_unit_movements where order_id = ${expLot.id} and kind = 'expiry'`);
+  check("expiration : tâche rejouée, un seul mouvement", Number(expMoves.n) === 1);
+
+  // Rappel à 7 jours, une seule fois, avec un second lien ; le premier reste valable.
+  check("rappel : invitation envoyée", (await sendInvitations(rc, rf.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: rfList("rf-rappel") })).ok);
+  const remInv = (await listCenterInvitations(rc)).find((i) => i.email === em("rf-rappel"))!;
+  const firstTok = "tok_first_" + newPublicId();
+  await db.update(schema.centerInvitations).set({ tokenHash: hashToken(firstTok), sentAt: new Date(Date.now() - 8 * DAY) }).where(eq(schema.centerInvitations.publicId, remInv.publicId));
+  await runCenterTasks();
+  const [rem1] = await db.select().from(schema.centerInvitations).where(eq(schema.centerInvitations.publicId, remInv.publicId));
+  check("rappel : envoyé, avec un second jeton", !!rem1.reminderSentAt && !!rem1.reminderTokenHash && rem1.reminderTokenHash !== rem1.tokenHash);
+  await runCenterTasks();
+  const [rem2] = await db.select().from(schema.centerInvitations).where(eq(schema.centerInvitations.publicId, remInv.publicId));
+  check("rappel : une seule fois", rem2.reminderSentAt?.getTime() === rem1.reminderSentAt?.getTime() && rem2.reminderTokenHash === rem1.reminderTokenHash);
+  check("rappel : le lien du premier e-mail reste valable", (await getInvitationByToken(firstTok))?.state === "pending");
+  const remTok = "tok_rem_" + newPublicId();
+  await db.update(schema.centerInvitations).set({ reminderTokenHash: hashToken(remTok) }).where(eq(schema.centerInvitations.publicId, remInv.publicId));
+  check("rappel : le lien du rappel ouvre la même invitation", (await getInvitationByToken(remTok))?.publicId === remInv.publicId);
+  await resendInvitation(rc, rf.id, remInv.publicId);
+  check("renvoi : le lien du rappel ne vaut plus", (await getInvitationByToken(remTok)) === null);
+
+  // Alerte 30 jours avant l'expiration d'un lot qui a encore des unités (règle 5).
+  const [soonLot] = await db.insert(schema.centerOrders).values({
+    publicId: newPublicId(), centerId: rc, tier: "divemaster", packSize: 5, unitPriceCents: 1000, amountCents: 5000, currency: "eur",
+    status: "paid", paidAt: new Date(Date.now() - 340 * DAY), expiresAt: new Date(Date.now() + 20 * DAY),
+  }).returning();
+  await runCenterTasks();
+  const alerted = await lotRow(soonLot.id);
+  check("alerte d'expiration : envoyée et datée", !!alerted.expiryAlertSentAt);
+  await runCenterTasks();
+  check("alerte d'expiration : une seule fois", (await lotRow(soonLot.id)).expiryAlertSentAt?.getTime() === alerted.expiryAlertSentAt?.getTime());
+
+  // Réglages du centre (C10) : renommage immédiat, sans repasser en validation.
+  check("réglages : renommage accepté", (await updateMyCenterSettings(rf, { name: "Centre Renommé", emailLocale: "en" })) === "ok");
+  const renamed = (await db.select().from(schema.diveCenters).where(eq(schema.diveCenters.id, rc)))[0];
+  check("réglages : nouveau nom et langue, centre toujours validé", renamed.name === "Centre Renommé" && renamed.emailLocale === "en" && renamed.status === "approved");
+  const [renameLog] = await db.execute<{ n: number }>(sql`select count(*)::int as n from audit_log where action = 'center.renamed' and target like ${"center:" + rfPid + "%"}`);
+  check("réglages : ancien nom gardé au journal", Number(renameLog.n) === 1);
+  check("réglages : refusés à un centre fermé", (await updateMyCenterSettings(manager, { name: "X fermé", emailLocale: "fr" })) === "not-approved");
+
+  // Administration : unités offertes, indicateurs.
+  const stockBeforeGift = (await getCenterStock(rc)).instructor.stock;
+  check("unités offertes : sans motif, refusées", !(await applyGift(adminRow.id, rfPid, "instructor", 5, " ")));
+  check("unités offertes : avec motif", await applyGift(adminRow.id, rfPid, "instructor", 5, "Geste commercial"));
+  check("unités offertes : ajoutées au stock", (await getCenterStock(rc)).instructor.stock === stockBeforeGift + 5);
+  const [giftLot] = await db.select().from(schema.centerOrders).where(and(eq(schema.centerOrders.centerId, rc), eq(schema.centerOrders.tier, "instructor"), eq(schema.centerOrders.packSize, 5), eq(schema.centerOrders.amountCents, 0)));
+  check("unités offertes : jamais remboursables", (await previewRefund(rc, giftLot.publicId)) === null);
+  check("unités offertes : refusées à un centre fermé", !(await applyGift(adminRow.id, pid, "instructor", 5, "Essai")));
+  const kpi = await computeCenterIndicators();
+  check("indicateurs : calculés", kpi.centers.total >= 3 && kpi.activation.sent >= kpi.activation.activated && kpi.packs.length > 0, JSON.stringify(kpi.centers));
+  check("indicateurs : unités perdues comptées", kpi.lostUnits.some((r) => r.units >= 3));
 
   await db.execute(sql`delete from stripe_events where event_id like 'evt_c_%'`);
   await db.execute(sql`delete from audit_log where action like 'center.%'`);

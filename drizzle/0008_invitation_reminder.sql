@@ -1,0 +1,2 @@
+ALTER TABLE "center_invitations" ADD COLUMN "reminder_token_hash" text;--> statement-breakpoint
+ALTER TABLE "center_invitations" ADD CONSTRAINT "center_invitations_reminder_token_hash_unique" UNIQUE("reminder_token_hash");

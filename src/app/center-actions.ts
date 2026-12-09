@@ -9,11 +9,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { locales, translatedLocales } from "@/lib/i18n/config";
 import { getCurrentUser } from "@/lib/dal/auth";
-import { applyForCenter, closeMyCenter, getMyCenterId } from "@/lib/dal/centers";
+import { applyForCenter, closeMyCenter, getMyCenterId, updateMyCenterSettings } from "@/lib/dal/centers";
 import { createCenterCheckout } from "@/lib/dal/center-billing";
 import { cancelInvitation, resendInvitation, sendInvitations } from "@/lib/dal/center-invitations";
 import { parseInviteList } from "@/lib/invite-list";
 import { extendStudent } from "@/lib/dal/center-students";
+import { requestRefund } from "@/lib/dal/center-refunds";
 import { isPackSize, type PackSize } from "@/lib/center-offers";
 import { COUNTRIES } from "@/lib/profile";
 import { isProd } from "@/lib/config";
@@ -171,4 +172,33 @@ export async function extendStudentAction(formData: FormData): Promise<void> {
   revalidatePath(`/${locale}/center`);
   if (!r.ok) redirect(`/${locale}/center/students?m=${r.reason === "no-stock" ? "stock" : "failed"}`);
   redirect(`/${locale}/center/students?m=extended&until=${r.endsAt.toISOString().slice(0, 10)}`);
+}
+
+/** Remboursement des unités inutilisées d'un lot (règle 34), après l'écran de confirmation. */
+export async function refundAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/center`);
+  const order = z.string().regex(/^[A-Za-z0-9_-]{8,40}$/).safeParse(formData.get("order"));
+  const centerId = await getMyCenterId(user.id);
+  if (!order.success || !centerId) redirect(`/${locale}/center?m=refund-none`);
+  const r = await requestRefund(centerId, user.id, order.data);
+  revalidatePath(`/${locale}/center`);
+  if (!r.ok) redirect(`/${locale}/center?m=${r.reason === "failed" ? "refund-failed" : "refund-none"}`);
+  redirect(`/${locale}/center?m=refund-ok&n=${r.units}&c=${r.cancelled}`);
+}
+
+/** Réglages du centre (écran C10) : nom affiché et langue des e-mails, appliqués tout de suite. */
+export async function centerSettingsAction(prev: CenterFormState, formData: FormData): Promise<CenterFormState> {
+  const n = (prev?.n ?? 0) + 1;
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/center`);
+  const values = { name: String(formData.get("name") ?? "").trim().slice(0, 300), emailLocale: String(formData.get("emailLocale") ?? "") };
+  const input = centerSchema.pick({ name: true, emailLocale: true }).safeParse(values);
+  if (!input.success) return { error: input.error.issues[0]?.path[0] === "name" ? "name" : "generic", values, n };
+  const result = await updateMyCenterSettings(user, input.data);
+  if (result !== "ok") return { error: result === "limited" ? "limited" : "generic", values, n };
+  revalidatePath(`/${locale}/center`);
+  return { error: undefined, values: { ...input.data, saved: "1" }, n };
 }

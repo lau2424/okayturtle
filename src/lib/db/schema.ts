@@ -300,6 +300,8 @@ export const centerInvitations = pgTable(
     status: text("status").notNull().default("pending"), // pending | activated | cancelled | failed
     sentAt: ts("sent_at").notNull().defaultNow(),
     reminderSentAt: ts("reminder_sent_at"),
+    // Jeton du lien envoyé dans le rappel : le lien du premier e-mail reste valable lui aussi. Effacé par un renvoi.
+    reminderTokenHash: text("reminder_token_hash").unique(),
     activatedAt: ts("activated_at"),
     userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
     orderId: integer("order_id").references(() => centerOrders.id), // lot débité à l'activation

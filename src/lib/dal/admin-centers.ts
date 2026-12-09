@@ -1,9 +1,16 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "../db";
+import type { AccessTier } from "../access-window";
 import { requireAdmin } from "./auth";
 import type { CenterStatus } from "./centers";
 import { applyCenterDecision, type CenterDecision } from "./center-decisions";
+import { MAX_GIFT_UNITS, applyGift, computeCenterIndicators } from "./center-admin-core";
+
+export { MAX_GIFT_UNITS };
+import { getCenterStock } from "./center-stock";
+import { listCenterInvitations } from "./center-invitations";
+import { listCenterStudents } from "./center-students";
 
 export type { CenterDecision };
 
@@ -11,9 +18,15 @@ export type { CenterDecision };
 
 export const CENTER_STATUSES: CenterStatus[] = ["pending", "approved", "refused", "suspended", "closed"];
 
-export async function listCenters(status: CenterStatus | null) {
+/**
+ * Liste des centres, avec recherche sur le nom ou l'adresse du gérant. Pour chacun : stock par palier,
+ * unités achetées et activées, chiffre d'affaires (hors unités offertes, remboursements déduits).
+ */
+export async function listCenters(status: CenterStatus | null, search = "") {
   await requireAdmin();
-  return db
+  const q = search.trim().slice(0, 100);
+  const like = `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+  const rows = await db
     .select({
       publicId: schema.diveCenters.publicId,
       name: schema.diveCenters.name,
@@ -25,12 +38,25 @@ export async function listCenters(status: CenterStatus | null) {
       createdAt: schema.diveCenters.createdAt,
       managerEmail: schema.users.email,
       managerBlocked: schema.users.blocked,
+      bought: sql<number>`(select coalesce(sum(o.pack_size), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status in ('paid', 'disputed'))`,
+      used: sql<number>`(select coalesce(sum(o.units_used), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status in ('paid', 'disputed'))`,
+      revenue: sql<number>`(select coalesce(sum(o.amount_cents - o.amount_refunded_cents), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.amount_cents > 0)`,
+      stockDm: sql<number>`(select coalesce(sum(o.pack_size - o.units_used - o.units_refunding - o.units_refunded), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.expires_at > now() and o.tier = 'divemaster')`,
+      stockInst: sql<number>`(select coalesce(sum(o.pack_size - o.units_used - o.units_refunding - o.units_refunded), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.expires_at > now() and o.tier = 'instructor')`,
     })
     .from(schema.diveCenters)
     .innerJoin(schema.users, eq(schema.users.id, schema.diveCenters.managerUserId))
-    .where(status ? eq(schema.diveCenters.status, status) : undefined)
+    .where(
+      and(
+        status ? eq(schema.diveCenters.status, status) : undefined,
+        q ? sql`(${schema.diveCenters.name} ilike ${like} or ${schema.users.email} ilike ${like})` : undefined,
+      ),
+    )
     .orderBy(desc(schema.diveCenters.createdAt))
     .limit(500);
+  return rows.map((r) => ({
+    ...r, bought: Number(r.bought), used: Number(r.used), revenueCents: Number(r.revenue), stock: { divemaster: Number(r.stockDm), instructor: Number(r.stockInst) },
+  }));
 }
 
 /**
@@ -40,5 +66,83 @@ export async function listCenters(status: CenterStatus | null) {
 export async function decideCenter(centerPublicId: string, decision: CenterDecision, note: string): Promise<boolean> {
   const admin = await requireAdmin();
   return applyCenterDecision(admin.id, centerPublicId, decision, note);
+}
+
+/** Fiche d'un centre pour l'admin : lots, invitations, élèves, journal des mouvements d'unités. */
+export async function getCenterDetail(centerPublicId: string) {
+  await requireAdmin();
+  const [center] = await db
+    .select({
+      id: schema.diveCenters.id, publicId: schema.diveCenters.publicId, name: schema.diveCenters.name, country: schema.diveCenters.country,
+      vatNumber: schema.diveCenters.vatNumber, website: schema.diveCenters.website, emailLocale: schema.diveCenters.emailLocale,
+      status: schema.diveCenters.status, reviewNote: schema.diveCenters.reviewNote, reviewedAt: schema.diveCenters.reviewedAt,
+      createdAt: schema.diveCenters.createdAt, managerEmail: schema.users.email, managerBlocked: schema.users.blocked,
+    })
+    .from(schema.diveCenters)
+    .innerJoin(schema.users, eq(schema.users.id, schema.diveCenters.managerUserId))
+    .where(eq(schema.diveCenters.publicId, centerPublicId))
+    .limit(1);
+  if (!center) return null;
+  const [stock, lots, invitations, students, movements, renames] = await Promise.all([
+    getCenterStock(center.id),
+    db
+      .select()
+      .from(schema.centerOrders)
+      .where(and(eq(schema.centerOrders.centerId, center.id), inArray(schema.centerOrders.status, ["paid", "disputed", "failed"])))
+      .orderBy(desc(schema.centerOrders.createdAt))
+      .limit(200),
+    listCenterInvitations(center.id),
+    listCenterStudents(center.id),
+    db.execute<{ id: number; kind: string; quantity: number; created_at: Date; lot: string | null; user_email: string | null; actor_email: string | null; invitation_email: string | null }>(sql`
+      select m.id, m.kind, m.quantity, m.created_at, o.public_id as lot, u.email as user_email, a.email as actor_email, i.email as invitation_email
+      from center_unit_movements m
+      left join center_orders o on o.id = m.order_id
+      left join users u on u.id = m.user_id
+      left join users a on a.id = m.actor_user_id
+      left join center_invitations i on i.id = m.invitation_id
+      where m.center_id = ${center.id}
+      order by m.created_at desc, m.id desc
+      limit 300
+    `),
+    db
+      .select({ action: schema.auditLog.action, target: schema.auditLog.target, createdAt: schema.auditLog.createdAt })
+      .from(schema.auditLog)
+      .where(and(sql`${schema.auditLog.target} like ${"center:" + center.publicId + "%"}`))
+      .orderBy(desc(schema.auditLog.createdAt))
+      .limit(50),
+  ]);
+  return {
+    // Sans l'identifiant interne : seul le publicId sort de la couche de données.
+    center: { ...center, id: undefined },
+    stock,
+    lots: lots.map((l) => ({
+      publicId: l.publicId, tier: l.tier as AccessTier, packSize: l.packSize, unitPriceCents: l.unitPriceCents, amountCents: l.amountCents,
+      amountRefundedCents: l.amountRefundedCents, status: l.status, paidAt: l.paidAt, expiresAt: l.expiresAt, used: l.unitsUsed,
+      refunding: l.unitsRefunding, refunded: l.unitsRefunded, gift: (l.amountCents ?? 0) === 0 && l.status !== "failed",
+      left: Math.max(0, l.packSize - l.unitsUsed - l.unitsRefunding - l.unitsRefunded),
+    })),
+    invitations,
+    students,
+    movements: movements.map((m) => ({
+      id: Number(m.id), kind: m.kind, quantity: Number(m.quantity), createdAt: new Date(m.created_at), lot: m.lot,
+      who: m.user_email ?? m.invitation_email, actor: m.actor_email,
+    })),
+    history: renames,
+  };
+}
+
+/**
+ * Unités offertes par l'admin, avec motif : un lot à montant nul, valable 12 mois comme un lot payé,
+ * jamais remboursable. Écrit au journal des mouvements (« gift ») et au journal d'audit avec le motif.
+ */
+export async function giftUnits(centerPublicId: string, tier: AccessTier, quantity: number, reason: string): Promise<boolean> {
+  const admin = await requireAdmin();
+  return applyGift(admin.id, centerPublicId, tier, quantity, reason);
+}
+
+/** Indicateurs de l'offre centres (section « Indicateurs » de docs/21). Les unités offertes ne comptent pas comme ventes. */
+export async function getCenterIndicators() {
+  await requireAdmin();
+  return computeCenterIndicators();
 }
 

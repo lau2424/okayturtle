@@ -76,7 +76,7 @@ Les prix de cette grille sont **hors taxe**. Les prix Stripe des lots sont cré�
 | C7 | Élèves | Une ligne par élève ou invitation : e-mail, palier, état, date d'envoi, date de fin d'accès, partage de progression | Actions : renvoyer, annuler (en attente), prolonger (activée) |
 | C8 | Progression d'un élève | Scores par domaine, examens blancs, dernière activité, indicateur « prêt pour l'examen », niveau actuel de l'élève | Seulement si l'accord est actif. Sinon : « L'élève ne partage pas sa progression » |
 | C9 | Achats et factures | Lots, quantité, utilisées, en cours de remboursement, restantes, date d'expiration, lien vers la facture Stripe | Bouton « Rembourser les unités inutilisées » pendant 14 jours |
-| C10 | Réglages du centre | Nom affiché, langue par défaut des e-mails, fermeture de l'espace centre | Le nom affiché modifié repasse en validation admin |
+| C10 | Réglages du centre | Nom affiché, langue par défaut des e-mails, fermeture de l'espace centre | Décidé le 2026-12-09 : le nouveau nom s'applique tout de suite, sans repasser en validation admin. L'ancien et le nouveau nom sont écrits au journal, visible sur la fiche du centre dans l'admin |
 
 L'espace centre est accessible depuis le menu du compte du gérant. Après connexion, le gérant sans niveau choisi arrive sur son tableau de bord centre plutôt que sur l'écran de choix de la fédération.
 
@@ -180,13 +180,13 @@ Chaque action d'administration sur un centre et chaque mouvement d'unités sont 
 | Espace centre validé ou refusé | Gérant | Décision admin |
 | Facture | Gérant | Paiement, envoyée par Stripe |
 | Invitation | Élève | Envoi ou renvoi par le centre |
-| Rappel d'invitation | Élève | **Proposé :** une fois, 7 jours après l'envoi si l'invitation est toujours en attente |
+| Rappel d'invitation | Élève | Une fois, 7 jours après l'envoi si l'invitation est toujours en attente. Le rappel porte un second lien : celui du premier e-mail reste valable |
 | Accès prolongé | Élève | Prolongation par le centre |
 | Invitations annulées | Gérant | Expiration ou remboursement d'un lot (règles 4 et 37) |
 | Remboursement refusé | Gérant | Règle 35 |
 | Lot bientôt expiré | Gérant | 30 jours avant, s'il reste des unités |
 
-Le nom du centre est inséré échappé dans les e-mails. Il a été vu par l'admin à la validation, ce qui limite l'usage d'un nom trompeur pour de l'hameçonnage.
+Le nom du centre est inséré échappé dans les e-mails. Il a été vu par l'admin à la validation. Comme un renommage ne repasse pas en validation (C10), chaque changement de nom est écrit au journal et visible sur la fiche du centre : l'admin peut suspendre un centre qui prendrait un nom trompeur.
 
 Aujourd'hui, les e-mails n'existent qu'en anglais et en français. Tant que les autres langues ne sont pas traduites (question 47), l'invitation dans une autre langue part en anglais.
 
@@ -316,8 +316,8 @@ Relecture du 2026-12-09. Ce qu'il faudra changer dans le code actuel pour que la
 | 63 | Résolu le 2026-12-09 : prix hors taxe pour les centres. Reste le traitement de la TVA d'un centre hors Union européenne ou sans numéro de TVA (question 34) |
 | 64 | Comptabilisation des unités prépayées et des unités perdues à l'expiration : à voir avec le comptable |
 | 65 | Seuils de limitation de fréquence pour l'envoi d'invitations et pour l'activation |
-| 66 | Rappel d'invitation à 7 jours : oui ou non |
-| 67 | Contestation de paiement sur un lot : règle 39 à confirmer |
+| 66 | Résolu le 2026-12-09 : rappel envoyé une fois, 7 jours après l'envoi |
+| 67 | Contestation de paiement sur un lot : règle 39 appliquée telle que proposée, à confirmer |
 | 68 | Plusieurs membres par centre (instructeurs) : à prévoir dans une version suivante ou non |
 | 69 | Prix des lots dans d'autres devises, si la question 10 aboutit à des prix locaux |
 | 70 | Code ou lien de parrainage pour un élève de centre qui achète ensuite lui-même |
@@ -332,6 +332,8 @@ Relecture du 2026-12-09. Ce qu'il faudra changer dans le code actuel pour que la
 | 3. Invitations et activation | Fait le 2026-12-09 : envoi groupé (C6, 100 adresses au plus, plafond = disponible sous verrou du centre), liste des invitations avec renvoi et annulation (C7 sans les élèves), e-mail d'invitation (E1, envoi groupé Resend en mode permissif), page d'invitation (E2 à E6), activation (compte créé ou confirmé, unité prise dans le lot qui expire le plus tôt, droit « centre », lien centre-élève avec accord de partage). Suppression de compte : lien et accord effacés, adresse des invitations activées masquée. Export : centres et origine des droits. Rappel d'invitation et annulations après expiration d'un lot : étape 6 | Étape 3 |
 | 4. Élèves, prolongation, « Offert par » | Fait le 2026-12-09 : liste des élèves du centre (C7, partage affiché sans la progression), prolongation de 30 jours par le centre (règles 27 et 28, unité prise sur le disponible pour ne pas entamer les places réservées aux invitations, e-mail « Accès prolongé »), page Compte de l'élève (E7 : accès en cours et à venir avec leurs dates réelles, « offert par [centre] », accord de partage par centre, retrait immédiat). Limite de fréquence de l'activation (règle 26), oubliée à l'étape 3 | Étape 4 |
 | 5. Partage de progression | Fait le 2026-12-09 : fiche de l'élève pour le centre (C8, `/center/students/[id]`) avec niveau actuel, dernière activité, indicateur « prêt pour l'examen » (même calcul que le tableau de bord de l'élève), scores par domaine du niveau et examens blancs. Lien centre-élève et accord vérifiés à chaque lecture : sans accord, aucune donnée de progression n'est lue, la fiche montre « L'élève ne partage pas sa progression » et l'état des invitations. Export : date de retrait de l'accord ajoutée | Étape 5 |
-| 6 | À faire | |
+| 6. Remboursement, expiration, rappels, indicateurs | Fait le 2026-12-09 : remboursement des unités inutilisées pendant 14 jours (C9, écran de confirmation qui annonce les invitations annulées, remboursement partiel Stripe au prorata du montant payé taxe comprise, unités rendues au stock si Stripe refuse, invitations annulées seulement après l'accord de Stripe), webhook `charge.refunded` au montant cumulé (confirme les unités en cours, retire celles d'un remboursement fait à la main), contestation d'un lot (règle 39 : unités retirées, invitations en trop annulées, centre suspendu, accès ouverts conservés). Tâche de l'heure : expiration des lots (unités perdues au journal, invitations en trop annulées, e-mail au centre), rappel d'invitation à 7 jours avec second lien (migration `0008`), alerte 30 jours avant l'expiration d'un lot. Indicateurs dans l'admin (`/admin/centers/indicators`) | Étape 6 |
+| Réglages du centre (C10) | Fait le 2026-12-09 : nom affiché et langue des e-mails, appliqués tout de suite, renommage écrit au journal | Étape 6 |
+| Administration | Fait le 2026-12-09 : recherche dans la liste des centres, stock par palier, unités achetées et activées, chiffre d'affaires ; fiche d'un centre (`/admin/centers/[id]`) avec lots, élèves, invitations, journal des mouvements, historique, suspension et réactivation, unités offertes avec motif (lot à montant nul, jamais remboursable) | Étape 6 |
 
 Tests : `npm run check` (dont `scripts/smoke-centers.ts`), et `npm run e2e:centers` avec le serveur de développement lancé (parcours dans un navigateur).

@@ -371,7 +371,9 @@ export async function listSales() {
     order by o.created_at desc limit 300
   `);
   const [packTotals] = await db.execute<{ paid: number; revenue: number }>(sql`
-    select count(*)::int as paid, coalesce(sum(amount_cents), 0)::int as revenue from center_orders where status = 'paid'
+    -- Lots payés, hors unités offertes par l'admin (montant nul), remboursements partiels déduits.
+    select count(*)::int as paid, coalesce(sum(amount_cents - amount_refunded_cents), 0)::int as revenue
+    from center_orders where status = 'paid' and amount_cents > 0
   `);
   return {
     packs: packs.map((p) => ({

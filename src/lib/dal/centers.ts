@@ -121,3 +121,26 @@ export async function closeMyCenter(user: CurrentUser): Promise<boolean> {
   await audit(user.id, "center.closed", `center:${closed[0].publicId}`);
   return true;
 }
+
+/**
+ * Réglages du centre par son gérant (écran C10) : nom affiché et langue par défaut des e-mails.
+ * Décision du 2026-12-09 : le nouveau nom s'applique tout de suite, sans repasser par la validation admin.
+ * Le changement est écrit au journal avec l'ancien nom, pour que l'admin puisse le retrouver.
+ */
+export async function updateMyCenterSettings(user: CurrentUser, input: { name: string; emailLocale: string }): Promise<"ok" | "not-approved" | "limited"> {
+  const [current] = await db
+    .select({ id: schema.diveCenters.id, publicId: schema.diveCenters.publicId, name: schema.diveCenters.name, status: schema.diveCenters.status })
+    .from(schema.diveCenters)
+    .where(eq(schema.diveCenters.managerUserId, user.id))
+    .limit(1);
+  if (!current || current.status !== "approved") return "not-approved";
+  if (!(await rateLimit(`center:settings:${user.id}`, 20, 3600))) return "limited";
+  await db
+    .update(schema.diveCenters)
+    .set({ name: input.name, emailLocale: input.emailLocale })
+    .where(and(eq(schema.diveCenters.id, current.id), eq(schema.diveCenters.status, "approved")));
+  if (current.name !== input.name) {
+    await audit(user.id, "center.renamed", `center:${current.publicId} « ${current.name} » → « ${input.name} »`);
+  }
+  return "ok";
+}

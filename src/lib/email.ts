@@ -142,6 +142,8 @@ const invitationCopy = {
     p3: "Your 30 days start when you activate your access. This link is valid for 14 days.",
     cta: "Activate my access",
     outro: "If you do not know this dive center, you can ignore this email.",
+    reminderSubject: "Reminder: {center} gives you 30 days to prepare your dive exam",
+    reminderP3: "Your 30 days start when you activate your access. Your invitation is still waiting: the link expires on {date}.",
   },
   fr: {
     subject: "{center} t'offre 30 jours pour préparer ton examen de plongée",
@@ -150,17 +152,31 @@ const invitationCopy = {
     p3: "Tes 30 jours commencent quand tu actives ton accès. Ce lien est valable 14 jours.",
     cta: "Activer mon accès",
     outro: "Si tu ne connais pas ce centre, ignore cet e-mail.",
+    reminderSubject: "Rappel : {center} t'offre 30 jours pour préparer ton examen de plongée",
+    reminderP3: "Tes 30 jours commencent quand tu actives ton accès. Ton invitation t'attend toujours : le lien expire le {date}.",
   },
 } as const;
 
 /** `key` : identifiant unique de cet envoi (empreinte du jeton), pour l'idempotence et pour signaler les échecs. */
-export type InvitationEmail = { to: string; locale: string; centerName: string; tierLabel: string; url: string; key: string };
+/** `reminderUntil` : rappel d'une invitation toujours en attente, avec la date d'expiration du lien. */
+export type InvitationEmail = { to: string; locale: string; centerName: string; tierLabel: string; url: string; key: string; reminderUntil?: Date };
+
+function longDate(d: Date, locale: string): string {
+  return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(d);
+}
 
 function invitationMessage(m: InvitationEmail) {
   // Les autres langues n'ont pas encore de texte : l'anglais sert en attendant (docs/21, « E-mails »).
   const c = m.locale === "fr" ? invitationCopy.fr : invitationCopy.en;
-  const fill = (x: string) => x.replace("{center}", m.centerName).replace("{tier}", m.tierLabel);
-  return { subject: fill(c.subject), paragraphs: [fill(c.p1), fill(c.p2), fill(c.p3)], cta: { label: c.cta, url: m.url }, outro: c.outro };
+  const fill = (x: string) =>
+    x.replace("{center}", m.centerName).replace("{tier}", m.tierLabel).replace("{date}", m.reminderUntil ? longDate(m.reminderUntil, m.locale) : "");
+  const r = !!m.reminderUntil;
+  return {
+    subject: fill(r ? c.reminderSubject : c.subject),
+    paragraphs: [fill(c.p1), fill(c.p2), fill(r ? c.reminderP3 : c.p3)],
+    cta: { label: c.cta, url: m.url },
+    outro: c.outro,
+  };
 }
 
 /**
@@ -201,7 +217,7 @@ ${msg.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("\n")}
       const { data, error } = await resend.batch.send(payload, {
         batchValidation: "permissive",
         // Chaque clé vient du jeton de l'invitation : un renvoi (nouveau jeton) n'est pas pris pour un doublon.
-        idempotencyKey: `invitations/${createHash("sha256").update(chunk.map((m) => m.key).join(",")).digest("hex")}`,
+        idempotencyKey: `${chunk[0]?.reminderUntil ? "reminders" : "invitations"}/${createHash("sha256").update(chunk.map((m) => m.key).join(",")).digest("hex")}`,
       });
       if (error || !data) {
         for (const m of chunk) failed.add(m.key);
@@ -236,9 +252,81 @@ export async function sendAccessExtendedEmail(to: string, locale: string, center
   const fr = locale === "fr";
   const c = fr ? extendedCopy.fr : extendedCopy.en;
   const tierLabel = tier === "instructor" ? (fr ? "Moniteur" : "Instructor") : "Divemaster";
-  const date = new Intl.DateTimeFormat(fr ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(endsAt);
+  const date = longDate(endsAt, locale);
   const fill = (x: string) => x.replace("{center}", centerName).replace("{tier}", tierLabel).replace("{date}", date);
   await sendNotice(to, { subject: fill(c.subject), paragraphs: [fill(c.body)], cta: { label: c.cta, url } });
+}
+
+const lotCopy = {
+  en: {
+    cancelledSubject: "Invitations cancelled at {center}",
+    cancelled: {
+      expiry: "A pack of access for {center} has expired. Your stock no longer covers every pending invitation, so the most recent ones were cancelled:",
+      refund: "Unused access from a pack of {center} was refunded. Your stock no longer covers every pending invitation, so the most recent ones were cancelled:",
+      dispute: "A payment for {center} is disputed: the pack's remaining access was withdrawn. Your stock no longer covers every pending invitation, so the most recent ones were cancelled:",
+    },
+    cancelledOutro: "You can invite these students again once you have access available.",
+    refundFailedSubject: "Refund not possible for {center}",
+    refundFailed: "The refund of {n} unused access for {center} could not be made by our payment provider. The access is back in your stock. Write to us if it happens again.",
+    expiringSubject: "Access expiring soon at {center}",
+    expiring: "{n} unused {tier} access of {center} expire on {date}. Invite your students before then: unused access is lost after that date.",
+    cta: "Open my center space",
+  },
+  fr: {
+    cancelledSubject: "Invitations annulées pour {center}",
+    cancelled: {
+      expiry: "Un lot d'accès de {center} a expiré. Ton stock ne couvre plus toutes les invitations en attente : les plus récentes ont été annulées :",
+      refund: "Des accès inutilisés d'un lot de {center} ont été remboursés. Ton stock ne couvre plus toutes les invitations en attente : les plus récentes ont été annulées :",
+      dispute: "Un paiement de {center} est contesté : les accès restants du lot ont été retirés. Ton stock ne couvre plus toutes les invitations en attente : les plus récentes ont été annulées :",
+    },
+    cancelledOutro: "Tu pourras inviter de nouveau ces élèves quand tu auras des accès disponibles.",
+    refundFailedSubject: "Remboursement impossible pour {center}",
+    refundFailed: "Le remboursement de {n} accès inutilisés de {center} n'a pas pu être fait par notre prestataire de paiement. Les accès sont revenus dans ton stock. Écris-nous si cela se reproduit.",
+    expiringSubject: "Des accès de {center} expirent bientôt",
+    expiring: "{n} accès {tier} inutilisés de {center} expirent le {date}. Invite tes élèves d'ici là : un accès inutilisé est perdu après cette date.",
+    cta: "Ouvrir mon espace centre",
+  },
+} as const;
+
+const lotCopyFor = (locale: string) => (locale === "fr" ? lotCopy.fr : lotCopy.en);
+
+/** Invitations annulées parce que le stock ne les couvre plus (règles 4, 37 et 39). */
+export async function sendInvitationsCancelledEmail(
+  to: string, locale: string, centerName: string, reason: "expiry" | "refund" | "dispute", emails: string[], url: string,
+): Promise<void> {
+  const c = lotCopyFor(locale);
+  await sendNotice(to, {
+    subject: c.cancelledSubject.replace("{center}", centerName),
+    paragraphs: [c.cancelled[reason].replace("{center}", centerName), emails.join(", "), c.cancelledOutro],
+    cta: { label: c.cta, url },
+  });
+}
+
+/** Remboursement refusé par Stripe : les unités sont revenues au stock (règle 35). */
+export async function sendRefundFailedEmail(to: string, locale: string, centerName: string, units: number, url: string): Promise<void> {
+  const c = lotCopyFor(locale);
+  await sendNotice(to, {
+    subject: c.refundFailedSubject.replace("{center}", centerName),
+    paragraphs: [c.refundFailed.replace("{n}", String(units)).replace("{center}", centerName)],
+    cta: { label: c.cta, url },
+  });
+}
+
+/** Lot qui expire dans 30 jours avec des unités restantes (règle 5). */
+export async function sendLotExpiringEmail(
+  to: string, locale: string, centerName: string, units: number, tier: "divemaster" | "instructor", expiresAt: Date, url: string, idempotencyKey: string,
+): Promise<void> {
+  const c = lotCopyFor(locale);
+  const tierLabel = tier === "instructor" ? (locale === "fr" ? "Moniteur" : "Instructor") : "Divemaster";
+  await sendNotice(
+    to,
+    {
+      subject: c.expiringSubject.replace("{center}", centerName),
+      paragraphs: [c.expiring.replace("{n}", String(units)).replace("{tier}", tierLabel).replace("{center}", centerName).replace("{date}", longDate(expiresAt, locale))],
+      cta: { label: c.cta, url },
+    },
+    idempotencyKey,
+  );
 }
 
 /** Alerte envoyée aux administrateurs à chaque connexion à l'admin. Aucun lien ni jeton dans ce message. */

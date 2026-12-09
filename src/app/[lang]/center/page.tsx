@@ -9,7 +9,7 @@ import { adminEmails } from "@/lib/config";
 import { countryOptions } from "@/lib/profile";
 import { localeNames, translatedLocales } from "@/lib/i18n/config";
 import { centerLoginAction } from "../../center-actions";
-import { CenterApplyForm, CloseCenterForm } from "@/components/CenterForms";
+import { CenterApplyForm, CenterSettingsForm, CloseCenterForm } from "@/components/CenterForms";
 import { Turtle } from "@/components/Turtle";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
@@ -17,7 +17,9 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   return { title: t.center.title };
 }
 
-export default async function CenterPage({ params }: { params: Promise<{ lang: string }> }) {
+export default async function CenterPage({
+  params, searchParams,
+}: { params: Promise<{ lang: string }>; searchParams: Promise<{ m?: string; n?: string; c?: string }> }) {
   const { lang, t } = await pageContext(params);
   const c = t.center;
   const user = await getCurrentUser();
@@ -113,10 +115,18 @@ export default async function CenterPage({ params }: { params: Promise<{ lang: s
   const [stock, orders] = await Promise.all([getCenterStock(centerId!), listMyCenterOrders(user)]);
   const tiers = [["divemaster", t.pricing.dm], ["instructor", t.pricing.instructor]] as const;
   const tierName = (k: string) => (k === "instructor" ? t.pricing.instructor : t.pricing.dm);
+  const q = await searchParams;
+  const count = (v?: string) => String(Math.max(0, Math.min(10_000, Number(v) || 0)));
+  const notice = q.m === "refund-ok"
+    ? `${c.refundOk.replace("{n}", count(q.n))}${Number(q.c) > 0 ? ` ${c.refundOkCancelled.replace("{n}", count(q.c))}` : ""}`
+    : null;
+  const warn = q.m === "refund-failed" ? c.refundFailed : q.m === "refund-none" ? c.refundNone : null;
   return (
     <section className="shell stack-lg pt-4">
       <p className="muted">{c.title}</p>
       <h1>{center.name}</h1>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {warn && <p className="notice notice-warn" role="alert">{warn}</p>}
       <div className="card stack">
         <h2 className="text-2xl">{c.stockTitle}</h2>
         <div className="overflow-x-auto">
@@ -148,24 +158,51 @@ export default async function CenterPage({ params }: { params: Promise<{ lang: s
         {orders.length === 0 ? (
           <p className="muted">{c.noPurchase}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead><tr><th>{c.colDate}</th><th>{c.colPack}</th><th>{c.colUsed}</th><th>{c.colLeft}</th><th>{c.colExpires}</th><th>{c.invoice}</th></tr></thead>
-              <tbody>
-                {orders.map((o) => (
-                  <tr key={o.publicId}>
-                    <td>{o.paidAt ? formatDate(o.paidAt, lang) : "—"}</td>
-                    <td>{c.pack.replace("{n}", String(o.packSize))} · {tierName(o.tier)}</td>
-                    <td>{o.used}</td>
-                    <td>{o.remaining}</td>
-                    <td>{o.expiresAt ? formatDate(o.expiresAt, lang) : "—"}{o.expired && <span className="block text-sm muted">{c.expired}</span>}</td>
-                    <td>{o.hasInvoice ? <a className="link" href={`/api/center/invoice/${o.publicId}`} target="_blank" rel="noopener">{c.invoice}</a> : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          // Une liste plutôt qu'un tableau : sur un téléphone, toutes les colonnes et le lien de remboursement restent visibles.
+          <ul className="divide-y divide-navy/20">
+            {orders.map((o) => (
+              <li key={o.publicId} className="py-3 flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex flex-col gap-1">
+                  <p className="font-bold">{c.pack.replace("{n}", String(o.packSize))} · {tierName(o.tier)}</p>
+                  <p className="text-sm">
+                    {c.colDate} : {o.paidAt ? formatDate(o.paidAt, lang) : "—"}
+                    {" · "}{c.colUsed} : {o.used}
+                    {" · "}{c.colLeft} : {o.remaining}
+                    {o.refunding > 0 && <> · {c.refundingNote.replace("{n}", String(o.refunding))}</>}
+                    {o.refunded > 0 && <> · {c.refundedNote.replace("{n}", String(o.refunded))}</>}
+                    {o.status === "disputed" && <> · {c.disputed}</>}
+                  </p>
+                  <p className="text-sm muted">
+                    {c.colExpires} {o.expiresAt ? formatDate(o.expiresAt, lang) : "—"}{o.expired && <> · {c.expired}</>}
+                  </p>
+                </div>
+                <div className="flex flex-col items-start gap-1 text-sm">
+                  {o.hasInvoice && <a className="link" href={`/api/center/invoice/${o.publicId}`} target="_blank" rel="noopener">{c.invoice}</a>}
+                  {o.refundable > 0 && o.refundUntil && (
+                    <>
+                      <Link className="link" href={`/${lang}/center/refund?order=${o.publicId}`} aria-label={c.refundCtaAria.replace("{date}", o.paidAt ? formatDate(o.paidAt, lang) : "")}>
+                        {c.refundCta.replace("{n}", String(o.refundable))}
+                      </Link>
+                      <span className="muted">{c.refundUntil.replace("{date}", formatDate(o.refundUntil, lang))}</span>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
+      </div>
+      <div className="card card-flat stack">
+        <h2 className="text-2xl">{c.settingsTitle}</h2>
+        <CenterSettingsForm
+          lang={lang}
+          locales={translatedLocales.map((code) => ({ code, name: localeNames[code] }))}
+          values={{ name: center.name, emailLocale: center.emailLocale }}
+          labels={{
+            name: c.name, emailLocale: c.emailLocale, hint: c.settingsHint, save: c.settingsSave, saved: c.settingsSaved,
+            errors: { name: c.errName, limited: c.errLimited, generic: t.errors.generic },
+          }}
+        />
       </div>
       <CloseCard lang={lang} c={c} error={t.errors.generic} />
     </section>

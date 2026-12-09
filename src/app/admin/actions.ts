@@ -9,7 +9,7 @@ import { requireAdmin } from "@/lib/dal/auth";
 import {
   applyReportProposal, grantAccess, resolveReport, saveFormat, saveQuestionMeta, saveQuestionText, setCorrectChoice, setQuestionStatus, setUserBlocked,
 } from "@/lib/dal/admin";
-import { decideCenter } from "@/lib/dal/admin-centers";
+import { MAX_GIFT_UNITS, decideCenter, giftUnits } from "@/lib/dal/admin-centers";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{16,32}$/);
 
@@ -153,4 +153,20 @@ export async function decideCenterAction(formData: FormData) {
     .safeParse({ center: formData.get("center"), decision: formData.get("decision"), note: String(formData.get("note") ?? "") });
   if (input.success) await decideCenter(input.data.center, input.data.decision, input.data.note);
   back(formData, "/admin/centers");
+}
+
+/** Unités offertes à un centre, avec motif obligatoire. */
+export async function giftUnitsAction(formData: FormData) {
+  await requireAdmin();
+  const input = z
+    .object({
+      center: id,
+      tier: z.enum(["divemaster", "instructor"]),
+      quantity: z.coerce.number().int().min(1).max(MAX_GIFT_UNITS),
+      reason: z.string().trim().min(3).max(300).regex(/^[^<>]*$/),
+    })
+    .safeParse({ center: formData.get("center"), tier: formData.get("tier"), quantity: formData.get("quantity"), reason: String(formData.get("reason") ?? "") });
+  const ok = input.success && (await giftUnits(input.data.center, input.data.tier, input.data.quantity, input.data.reason));
+  const center = input.success ? input.data.center : "";
+  redirect(center ? `/admin/centers/${center}?m=${ok ? "gift-ok" : "gift-failed"}` : "/admin/centers");
 }

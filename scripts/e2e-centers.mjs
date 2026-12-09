@@ -136,7 +136,7 @@ try {
   await page.waitForURL("**/fr/center");
   const stockRow = page.getByRole("row", { name: /Divemaster/ }).first();
   ok("tableau de bord : 10 accès Divemaster en stock", /Divemaster\s*10/.test((await stockRow.textContent()).replace(/première.*$/, "")));
-  ok("achats : lot listé", (await page.getByRole("row", { name: /Lot de 10 ·/ }).count()) === 1);
+  ok("achats : lot listé", (await page.getByRole("listitem").filter({ hasText: "Lot de 10 · Divemaster" }).count()) === 1);
   await shot(page, "c08-tableau-de-bord-stock");
 
   // Invitations (étape 3) : envoi, refus d'adresses, liste.
@@ -273,6 +273,57 @@ try {
   ok("progression : élève d'un autre centre introuvable", (await page.goto(BASE + "/fr/center/students/inconnu"))?.status() === 404);
   problems.splice(before404); // le 404 attendu s'inscrit aussi dans la console
   await page.goto(BASE + "/fr/center");
+
+  // Remboursement des accès inutilisés (étape 6) : écran de confirmation, puis stock à zéro.
+  await page.getByRole("link", { name: /Rembourser les accès inutilisés du lot/ }).click();
+  await page.waitForURL("**/center/refund?order=*");
+  ok("remboursement : confirmation avec le nombre d'accès et le montant", /7 accès Divemaster jamais utilisés/.test(await page.textContent("main")) && /113,05/.test(await page.textContent("main")));
+  ok("remboursement : pas de débordement horizontal sur mobile", await noOverflow(page));
+  await shot(page, "c12-remboursement");
+  await page.getByRole("button", { name: "Confirmer le remboursement" }).click();
+  await page.waitForURL("**/center?m=refund-ok*");
+  ok("remboursement : confirmé", (await page.locator("main [role=status]").textContent()).includes("Remboursement demandé pour 7 accès"));
+  ok("remboursement : stock à zéro", (await stockCells(page)) === "0|0|0", await stockCells(page));
+  ok("remboursement : plus de lien de remboursement", (await page.getByRole("link", { name: /Rembourser les accès inutilisés/ }).count()) === 0);
+
+  // Réglages du centre (C10) : renommage immédiat.
+  await page.getByLabel("Nom du centre").fill("Centre E2E Bis");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByText("Réglages enregistrés.").waitFor();
+  await page.reload();
+  await shot(page, "c15-tableau-de-bord-achats");
+  ok("tableau de bord avec achats : pas de débordement horizontal sur mobile", await noOverflow(page));
+  ok("réglages : nouveau nom affiché tout de suite, centre toujours validé", (await page.getByRole("heading", { name: "Centre E2E Bis" }).count()) === 1 && (await page.textContent("main")).includes("Disponibles"));
+
+  // Admin : fiche du centre, journal, unités offertes, indicateurs.
+  if (admin) {
+    const adminCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" });
+    await adminCtx.addCookies([cookie(await sessionFor(admin.id))]);
+    const ap = await adminCtx.newPage();
+    ap.on("pageerror", (e) => problems.push(String(e)));
+    await ap.goto(BASE + "/admin/centers?q=" + encodeURIComponent(email));
+    const crow = ap.getByRole("row", { name: /Centre E2E Bis/ });
+    ok("admin : recherche par adresse du gérant", (await crow.count()) === 1);
+    ok("admin : unités achetées et activées dans la liste", (await crow.textContent()).includes("10 / 3"));
+    await crow.getByRole("link", { name: "Centre E2E Bis" }).click();
+    await ap.getByRole("heading", { name: "Centre E2E Bis" }).waitFor();
+    const detail = await ap.textContent("main");
+    ok("admin : fiche avec lots, élèves, invitations et journal", ["Lots (1)", "Élèves (2)", "Invitations (", "Journal des mouvements"].every((x) => detail.includes(x)));
+    ok("admin : journal des mouvements complet", ["Crédit (paiement)", "Activation", "Prolongation", "Remboursement demandé"].every((x) => detail.includes(x)));
+    ok("admin : renommage visible dans l'historique", detail.includes("center.renamed"));
+    await shot(ap, "c13-admin-fiche");
+    await ap.getByLabel("Unités").fill("2");
+    await ap.getByLabel("Motif").last().fill("Essai e2e");
+    await ap.getByRole("button", { name: "Offrir des unités" }).click();
+    await ap.getByText("Unités offertes ajoutées au stock.").waitFor();
+    ok("admin : unités offertes", (await ap.textContent("main")).includes("Unités offertes"));
+    await ap.goto(BASE + "/admin/centers/indicators");
+    ok("admin : indicateurs", (await ap.textContent("main")).includes("Taux d'activation"));
+    await shot(ap, "c14-admin-indicateurs");
+    await adminCtx.close();
+    await page.reload();
+    ok("unités offertes : visibles dans le stock du centre", (await stockCells(page)) === "2|0|2", await stockCells(page));
+  }
 
   // Fermeture.
   await page.getByLabel("Tape CLOSE pour confirmer").fill("CLOSE");

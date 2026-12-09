@@ -1,0 +1,233 @@
+import "server-only";
+import { and, eq, sql } from "drizzle-orm";
+import { db, schema } from "../db";
+import { appUrl } from "../config";
+import { audit } from "../audit";
+import { sendCenterDecisionEmail, sendInvitationsCancelledEmail, sendRefundFailedEmail } from "../email";
+import type { AccessTier } from "../access-window";
+import { cancelExcessInvitations, getCenterStock, lockCenter } from "./center-stock";
+import { paymentsMode, stripe } from "./stripe-client";
+import type { Tx } from "./entitlements";
+
+// Remboursement des unités inutilisées et contestations de paiement des lots (étape 6 de docs/21, règles 34 à 39).
+
+export const REFUND_DAYS = 14;
+const DAY_MS = 86_400_000;
+
+type LotRow = typeof schema.centerOrders.$inferSelect;
+
+/** Unités qu'un lot peut encore rembourser : jamais utilisées, lot payé il y a moins de 14 jours, non expiré, payé (pas offert). */
+export function refundableUnits(lot: Pick<LotRow, "status" | "paidAt" | "expiresAt" | "packSize" | "unitsUsed" | "unitsRefunding" | "unitsRefunded" | "amountCents">, now = Date.now()): number {
+  if (lot.status !== "paid" || !lot.paidAt || !lot.amountCents || lot.amountCents <= 0) return 0;
+  if (now - lot.paidAt.getTime() > REFUND_DAYS * DAY_MS) return 0;
+  if (!lot.expiresAt || lot.expiresAt.getTime() <= now) return 0;
+  return Math.max(0, lot.packSize - lot.unitsUsed - lot.unitsRefunding - lot.unitsRefunded);
+}
+
+/** Montant remboursé pour n unités : la part du montant payé, taxe comprise (règle 34). */
+export function refundAmountCents(lot: Pick<LotRow, "amountCents" | "packSize">, units: number): number {
+  return Math.round(((lot.amountCents ?? 0) * units) / lot.packSize);
+}
+
+async function centerLot(centerId: number, orderPublicId: string, tx?: Tx): Promise<LotRow | null> {
+  const runner = tx ?? db;
+  const q = runner
+    .select()
+    .from(schema.centerOrders)
+    .where(and(eq(schema.centerOrders.publicId, orderPublicId), eq(schema.centerOrders.centerId, centerId)))
+    .limit(1);
+  const [row] = tx ? await q.for("update") : await q;
+  return row ?? null;
+}
+
+export type RefundPreview = {
+  orderPublicId: string; tier: AccessTier; packSize: number; units: number; amountCents: number; currency: string;
+  refundUntil: Date; cancelInvitations: number;
+};
+
+/** Ce que le remboursement ferait, affiché avant confirmation, y compris les invitations qui seraient annulées (règle 37). */
+export async function previewRefund(centerId: number, orderPublicId: string): Promise<RefundPreview | null> {
+  const lot = await centerLot(centerId, orderPublicId);
+  if (!lot) return null;
+  const units = refundableUnits(lot);
+  if (units === 0) return null;
+  const st = (await getCenterStock(centerId))[lot.tier as AccessTier];
+  return {
+    orderPublicId, tier: lot.tier as AccessTier, packSize: lot.packSize, units, amountCents: refundAmountCents(lot, units), currency: lot.currency ?? "eur",
+    refundUntil: new Date(lot.paidAt!.getTime() + REFUND_DAYS * DAY_MS), cancelInvitations: Math.max(0, st.pending - (st.stock - units)),
+  };
+}
+
+async function managerOf(centerId: number) {
+  const [row] = await db
+    .select({ email: schema.users.email, locale: schema.users.locale, name: schema.diveCenters.name, publicId: schema.diveCenters.publicId })
+    .from(schema.diveCenters)
+    .innerJoin(schema.users, eq(schema.users.id, schema.diveCenters.managerUserId))
+    .where(eq(schema.diveCenters.id, centerId))
+    .limit(1);
+  if (!row) return null;
+  const locale = row.locale === "fr" ? "fr" : "en";
+  return { ...row, locale, url: `${appUrl()}/${locale}/center` };
+}
+
+async function notifyCancelled(centerId: number, reason: "expiry" | "refund" | "dispute", emails: string[]) {
+  if (emails.length === 0) return;
+  const m = await managerOf(centerId);
+  if (!m) return;
+  await sendInvitationsCancelledEmail(m.email, m.locale, m.name, reason, emails, m.url).catch(() => audit(null, "email.failed", "invitations annulées"));
+}
+
+export type RefundResult = { ok: true; units: number; cancelled: number } | { ok: false; reason: "not-found" | "not-approved" | "failed" };
+
+/**
+ * Remboursement des unités inutilisées d'un lot (règles 34 à 38). Les unités passent « en cours de remboursement »
+ * et sortent du stock sous verrou du centre, puis le serveur demande le remboursement partiel à Stripe.
+ * S'il refuse, les unités reviennent au stock et rien d'autre n'a bougé (règle 35). S'il accepte, les invitations
+ * qui dépassent alors le disponible sont annulées (règle 37). Le webhook `charge.refunded` confirme ensuite.
+ */
+export async function requestRefund(centerId: number, actorUserId: number, orderPublicId: string): Promise<RefundResult> {
+  const prepared = await db.transaction(async (tx) => {
+    const center = await lockCenter(tx, centerId);
+    if (!center || center.status !== "approved") return { error: "not-approved" as const };
+    const lot = await centerLot(centerId, orderPublicId, tx);
+    if (!lot) return { error: "not-found" as const };
+    const units = refundableUnits(lot);
+    if (units === 0) return { error: "not-found" as const };
+    await tx.update(schema.centerOrders).set({ unitsRefunding: sql`${schema.centerOrders.unitsRefunding} + ${units}` }).where(eq(schema.centerOrders.id, lot.id));
+    const [move] = await tx
+      .insert(schema.centerUnitMovements)
+      .values({ centerId, orderId: lot.id, kind: "refund_requested", quantity: -units, actorUserId })
+      .returning({ id: schema.centerUnitMovements.id });
+    return { error: null, lot, units, amount: refundAmountCents(lot, units), moveId: move.id };
+  });
+  if (prepared.error !== null) return { ok: false, reason: prepared.error };
+  const { lot, units, amount, moveId } = prepared;
+  await audit(actorUserId, "center.refund.requested", `center-order:${orderPublicId} units:${units}`);
+
+  const mode = paymentsMode();
+  let accepted = false;
+  if (mode === "stripe" && lot.stripePaymentIntentId) {
+    try {
+      await stripe()!.refunds.create(
+        { payment_intent: lot.stripePaymentIntentId, amount, metadata: { kind: "center_order", order: lot.publicId, units: String(units) } },
+        // Une clé par demande : un double envoi du formulaire ne rembourse pas deux fois.
+        { idempotencyKey: `refund/center/${lot.publicId}/${moveId}` },
+      );
+      accepted = true;
+    } catch {
+      accepted = false;
+    }
+  } else if (mode === "fake" && !lot.stripePaymentIntentId) {
+    // Développement uniquement : pas de Stripe, la confirmation est immédiate, comme si le webhook était arrivé.
+    await applyLotRefundTotal(lot.id, lot.amountRefundedCents + amount);
+    accepted = true;
+  }
+  if (!accepted) {
+    await cancelRefund(centerId, lot.id, units);
+    const m = await managerOf(centerId);
+    if (m) await sendRefundFailedEmail(m.email, m.locale, m.name, units, m.url).catch(() => audit(null, "email.failed", "remboursement refusé"));
+    return { ok: false, reason: "failed" };
+  }
+  const cancelled = await db.transaction(async (tx) => {
+    await lockCenter(tx, centerId);
+    return cancelExcessInvitations(tx, centerId, lot.tier as AccessTier);
+  });
+  await notifyCancelled(centerId, "refund", cancelled);
+  return { ok: true, units, cancelled: cancelled.length };
+}
+
+/** Remboursement refusé : les unités en cours reviennent au stock. */
+async function cancelRefund(centerId: number, lotId: number, units: number): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockCenter(tx, centerId);
+    const [lot] = await tx
+      .update(schema.centerOrders)
+      .set({ unitsRefunding: sql`greatest(${schema.centerOrders.unitsRefunding} - ${units}, 0)` })
+      .where(eq(schema.centerOrders.id, lotId))
+      .returning({ id: schema.centerOrders.id });
+    if (lot) await tx.insert(schema.centerUnitMovements).values({ centerId, orderId: lotId, kind: "refund_cancelled", quantity: units });
+  });
+  await audit(null, "center.refund.failed", `center-order-id:${lotId} units:${units}`);
+}
+
+/**
+ * Montant remboursé cumulé d'un lot, reçu du webhook `charge.refunded` (règle 36). Idempotent : seul un cumul plus
+ * grand que celui déjà connu change quelque chose. Les unités correspondantes confirment d'abord celles en cours de
+ * remboursement, puis sortent du stock (remboursement fait à la main dans Stripe). Jamais les unités déjà utilisées (règle 38).
+ */
+export async function applyLotRefundTotal(lotId: number, cumulativeCents: number): Promise<void> {
+  const result = await db.transaction(async (tx) => {
+    const [head] = await tx.select({ centerId: schema.centerOrders.centerId }).from(schema.centerOrders).where(eq(schema.centerOrders.id, lotId)).limit(1);
+    if (!head) return null;
+    await lockCenter(tx, head.centerId);
+    const [lot] = await tx.select().from(schema.centerOrders).where(eq(schema.centerOrders.id, lotId)).for("update").limit(1);
+    if (!lot || !lot.amountCents || cumulativeCents <= lot.amountRefundedCents) return null;
+    const target = Math.min(lot.packSize - lot.unitsUsed, Math.round((cumulativeCents * lot.packSize) / lot.amountCents));
+    const delta = Math.max(0, target - lot.unitsRefunded);
+    const fromRefunding = Math.min(delta, lot.unitsRefunding);
+    const left = lot.packSize - lot.unitsUsed - lot.unitsRefunding - lot.unitsRefunded;
+    const fromStock = Math.min(delta - fromRefunding, left);
+    await tx
+      .update(schema.centerOrders)
+      .set({
+        amountRefundedCents: cumulativeCents,
+        unitsRefunding: lot.unitsRefunding - fromRefunding,
+        unitsRefunded: lot.unitsRefunded + fromRefunding + fromStock,
+      })
+      .where(eq(schema.centerOrders.id, lot.id));
+    if (fromRefunding + fromStock > 0) {
+      // Quantité : seules les unités qui sortent du stock maintenant. Celles en cours de remboursement en sont déjà sorties.
+      await tx.insert(schema.centerUnitMovements).values({ centerId: lot.centerId, orderId: lot.id, kind: "refund_confirmed", quantity: -fromStock });
+    }
+    const cancelled = fromStock > 0 ? await cancelExcessInvitations(tx, lot.centerId, lot.tier as AccessTier) : [];
+    return { centerId: lot.centerId, publicId: lot.publicId, units: fromRefunding + fromStock, cancelled };
+  });
+  if (!result) return;
+  await audit(null, "center.refund.confirmed", `center-order:${result.publicId} units:${result.units}`);
+  await notifyCancelled(result.centerId, "refund", result.cancelled);
+}
+
+/**
+ * Contestation de paiement sur un lot (règle 39) : ses unités restantes sont retirées, les invitations en attente
+ * au-delà du disponible annulées, et le centre suspendu jusqu'à décision de l'admin. Les accès déjà ouverts restent.
+ */
+export async function applyLotDispute(lotId: number): Promise<void> {
+  const result = await db.transaction(async (tx) => {
+    const [head] = await tx.select({ centerId: schema.centerOrders.centerId }).from(schema.centerOrders).where(eq(schema.centerOrders.id, lotId)).limit(1);
+    if (!head) return null;
+    await lockCenter(tx, head.centerId);
+    const [lot] = await tx
+      .update(schema.centerOrders)
+      .set({ status: "disputed" })
+      .where(and(eq(schema.centerOrders.id, lotId), eq(schema.centerOrders.status, "paid")))
+      .returning();
+    if (!lot) return null;
+    const left = lot.packSize - lot.unitsUsed - lot.unitsRefunding - lot.unitsRefunded;
+    if (left > 0) await tx.insert(schema.centerUnitMovements).values({ centerId: lot.centerId, orderId: lot.id, kind: "dispute", quantity: -left });
+    const cancelled = await cancelExcessInvitations(tx, lot.centerId, lot.tier as AccessTier);
+    const suspended = await tx
+      .update(schema.diveCenters)
+      .set({ status: "suspended", reviewNote: "Contestation de paiement", reviewedAt: new Date() })
+      .where(and(eq(schema.diveCenters.id, lot.centerId), eq(schema.diveCenters.status, "approved")))
+      .returning({ id: schema.diveCenters.id });
+    return { centerId: lot.centerId, publicId: lot.publicId, cancelled, suspended: suspended.length > 0 };
+  });
+  if (!result) return;
+  await audit(null, "center.order.disputed", `center-order:${result.publicId}`);
+  await notifyCancelled(result.centerId, "dispute", result.cancelled);
+  if (result.suspended) {
+    const m = await managerOf(result.centerId);
+    if (m) {
+      await audit(null, "center.suspend", `center:${m.publicId}`);
+      await sendCenterDecisionEmail(m.email, m.locale, "suspended", m.name, m.locale === "fr" ? "Contestation de paiement" : "Payment dispute", m.url).catch(() =>
+        audit(null, "email.failed", "suspension après contestation"),
+      );
+    }
+  }
+}
+
+/** Lot payé avec ce paiement Stripe, pour router les événements de remboursement et de contestation. */
+export async function lotByPaymentIntent(intentId: string): Promise<number | null> {
+  const [row] = await db.select({ id: schema.centerOrders.id }).from(schema.centerOrders).where(eq(schema.centerOrders.stripePaymentIntentId, intentId)).limit(1);
+  return row?.id ?? null;
+}

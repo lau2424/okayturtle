@@ -1,4 +1,5 @@
 import "server-only";
+import { applyLotDispute, applyLotRefundTotal, lotByPaymentIntent } from "./center-refunds";
 import Stripe from "stripe";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db, schema } from "../db";
@@ -155,14 +156,22 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
       .set({ status: "failed" })
       .where(and(eq(schema.orders.stripeSessionId, session.id), eq(schema.orders.status, "pending")));
   } else if (event.type === "charge.refunded") {
-    // Remboursement total uniquement : un geste partiel ne retire pas l'accès.
     const charge = event.data.object as Stripe.Charge;
     const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : (charge.payment_intent?.id ?? null);
-    if (charge.refunded && intent) await revokeOrder(intent, "refunded");
+    const lotId = intent ? await lotByPaymentIntent(intent) : null;
+    if (lotId !== null) {
+      // Lot d'un centre : remboursement partiel ou total, calculé sur le montant remboursé cumulé (règle 36).
+      await applyLotRefundTotal(lotId, charge.amount_refunded);
+    } else if (charge.refunded && intent) {
+      // Achat d'un candidat : remboursement total uniquement, un geste partiel ne retire pas l'accès.
+      await revokeOrder(intent, "refunded");
+    }
   } else if (event.type === "charge.dispute.created") {
     const dispute = event.data.object as Stripe.Dispute;
     const intent = typeof dispute.payment_intent === "string" ? dispute.payment_intent : (dispute.payment_intent?.id ?? null);
-    if (intent) await revokeOrder(intent, "disputed");
+    const lotId = intent ? await lotByPaymentIntent(intent) : null;
+    if (lotId !== null) await applyLotDispute(lotId);
+    else if (intent) await revokeOrder(intent, "disputed");
   }
 
   // Enregistré après traitement : si le traitement échoue, Stripe renvoie l'événement.

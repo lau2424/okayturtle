@@ -10,6 +10,7 @@ import { CENTER_CURRENCY, packTotalCents, unitPriceCents, unitsExpireAt, type Pa
 import type { AccessTier } from "../access-window";
 import { paymentsMode, stripe } from "./stripe-client";
 import { getMyCenter, getMyCenterId } from "./centers";
+import { REFUND_DAYS, refundableUnits } from "./center-refunds";
 import type { CurrentUser } from "./auth";
 
 // Achat des lots par les centres (étape 2 de docs/21). Le stock n'est crédité que par le webhook Stripe.
@@ -150,6 +151,7 @@ export type CenterOrderRow = {
   publicId: string; tier: AccessTier; packSize: number; unitPriceCents: number; amountCents: number | null; currency: string | null;
   status: string; paidAt: Date | null; expiresAt: Date | null; used: number; refunding: number; refunded: number; remaining: number;
   expired: boolean; hasInvoice: boolean;
+  refundable: number; refundUntil: Date | null; // unités remboursables maintenant, et jusqu'à quand (règle 34)
 };
 
 /** Lots payés du centre du compte connecté, du plus récent au plus ancien. */
@@ -177,6 +179,8 @@ export async function listMyCenterOrders(user: CurrentUser): Promise<CenterOrder
       publicId: r.publicId, tier: r.tier as AccessTier, packSize: r.packSize, unitPriceCents: r.unitPriceCents, amountCents: r.amountCents,
       currency: r.currency, status: r.status, paidAt: r.paidAt, expiresAt: r.expiresAt, used: r.used, refunding: r.refunding, refunded: r.refunded,
       remaining: expired || r.status !== "paid" ? 0 : left, expired, hasInvoice: !!r.invoice,
+      refundable: refundableUnits({ ...r, unitsUsed: r.used, unitsRefunding: r.refunding, unitsRefunded: r.refunded }, now),
+      refundUntil: r.paidAt ? new Date(r.paidAt.getTime() + REFUND_DAYS * 86_400_000) : null,
     };
   });
 }
