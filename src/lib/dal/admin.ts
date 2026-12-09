@@ -60,26 +60,45 @@ export async function applyReportProposal(reportPublicId: string) {
   await audit(admin.id, "report.applied", reportPublicId);
 }
 
-export async function listQuestions(filter: { status?: string; domain?: string }) {
+export const QUESTIONS_PAGE_SIZE = 100;
+
+/** Liste paginée des questions, avec le total réel pour les filtres donnés. */
+export async function listQuestions(filter: { status?: string; domain?: string; search?: string; page?: number }) {
   await requireAdmin();
   const status = filter.status ? sql`and q.status = ${filter.status}` : sql``;
   const domain = filter.domain ? sql`and d.code = ${filter.domain}` : sql``;
+  // Recherche dans l'énoncé (toutes langues), la clé d'import et la famille.
+  const term = filter.search ? `%${filter.search.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null;
+  const search = term
+    ? sql`and (q.import_key ilike ${term} or q.family ilike ${term} or exists (
+        select 1 from question_texts t join question_variants v on v.id = t.variant_id where v.question_id = q.id and t.stem ilike ${term}))`
+    : sql``;
+  const page = Math.max(1, Math.floor(filter.page ?? 1));
+  const [{ total }] = await db.execute<{ total: number }>(sql`
+    select count(*)::int as total from questions q join domains d on d.id = q.domain_id where true ${status} ${domain} ${search}
+  `);
   const rows = await db.execute<{
-    public_id: string; status: string; code: string; safety: boolean; is_calc: boolean; is_mock: boolean; version: number; stem: string | null; reports: number;
+    public_id: string; status: string; code: string; safety: boolean; is_calc: boolean; is_mock: boolean; version: number;
+    stem: string | null; reports: number; import_key: string | null; family: string | null;
   }>(sql`
-    select q.public_id, q.status, d.code, q.safety, q.is_calc, q.is_mock, q.version,
+    select q.public_id, q.status, d.code, q.safety, q.is_calc, q.is_mock, q.version, q.import_key, q.family,
            (select t.stem from question_texts t join question_variants v on v.id = t.variant_id
              where v.question_id = q.id and t.locale = 'en' order by v.id limit 1) as stem,
            (select count(*)::int from reports r where r.question_id = q.id and r.status = 'open') as reports
     from questions q join domains d on d.id = q.domain_id
-    where true ${status} ${domain}
-    order by d.position, q.id
-    limit 500
+    where true ${status} ${domain} ${search}
+    order by d.position, coalesce(q.family, q.import_key, q.id::text), q.id
+    limit ${QUESTIONS_PAGE_SIZE} offset ${(page - 1) * QUESTIONS_PAGE_SIZE}
   `);
-  return rows.map((r) => ({
-    publicId: r.public_id, status: r.status, domain: r.code, safety: r.safety, isCalc: r.is_calc, isMock: r.is_mock,
-    version: Number(r.version), stem: r.stem ?? "", openReports: Number(r.reports),
-  }));
+  return {
+    total: Number(total),
+    page,
+    pages: Math.max(1, Math.ceil(Number(total) / QUESTIONS_PAGE_SIZE)),
+    questions: rows.map((r) => ({
+      publicId: r.public_id, status: r.status, domain: r.code, safety: r.safety, isCalc: r.is_calc, isMock: r.is_mock,
+      version: Number(r.version), stem: r.stem ?? "", openReports: Number(r.reports), key: r.import_key ?? "", family: r.family ?? r.import_key ?? "",
+    })),
+  };
 }
 
 const QUESTION_STATUSES = ["draft", "reviewed", "validated", "retired"] as const;
