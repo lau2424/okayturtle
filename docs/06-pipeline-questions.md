@@ -77,6 +77,7 @@ Un lot est un fichier JSON contenant un tableau de questions. Le fichier reste h
 ```
 
 - `key` : identifiant stable de la question. Une clé déjà importée est ignorée.
+- `family` : facultatif. Même valeur pour toutes les formulations d'une même connaissance. Une séance ne sert jamais deux questions de la même famille.
 - `domain` : `physics`, `physiology`, `decompression`, `equipment`, `environment`, `skills` ou `standards`.
 - `federations` : facultatif pour la théorie. Absent, la question fait partie du **tronc commun** et vaut pour toutes les fédérations des paliers cités. Obligatoire pour le domaine `standards`.
 - `revision` : obligatoire pour le domaine `standards`. Année ou référence de la révision du document de standards, pour savoir quoi revoir à chaque mise à jour de la fédération.

@@ -25,6 +25,8 @@ const variant = z.object({
 });
 const question = z.object({
   key: z.string().regex(/^[a-z0-9][a-z0-9._-]{2,80}$/),
+  // Famille : même valeur pour toutes les formulations d'une même connaissance (une séance n'en sert qu'une).
+  family: z.string().regex(/^[a-z0-9][a-z0-9._-]{2,80}$/).optional(),
   domain: z.enum(DOMAINS.map((d) => d[0]) as [string, ...string[]]),
   safety: z.boolean(),
   calc: z.boolean(),
@@ -105,7 +107,7 @@ async function main() {
           .insert(schema.questions)
           .values({
             publicId: pid(), domainId: domainIds.get(q.domain)!, difficulty: q.difficulty, safety: q.safety, isCalc: q.calc,
-            status: "draft", sourceRef: q.revision ? `${q.source} · révision ${q.revision}` : q.source, isMock: false, importKey: q.key,
+            status: "draft", sourceRef: q.revision ? `${q.source} · révision ${q.revision}` : q.source, isMock: false, importKey: q.key, family: q.family ?? null,
           })
           .returning();
         for (const v of q.variants) {

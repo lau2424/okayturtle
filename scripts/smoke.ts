@@ -134,6 +134,14 @@ async function main() {
     ? await db.execute<{ code: string }>(sql`select d.code from attempt_questions aq join attempts a on a.id = aq.attempt_id join questions q on q.id = aq.question_id join domains d on d.id = q.domain_id where a.public_id = ${short.publicId}`)
     : [];
   check("séance par thème : 6 questions du thème", short.ok && shortRows.length === 6 && shortRows.every((r) => r.code === "equipment"), `${shortRows.length} questions`);
+  // Famille : plusieurs formulations d'une même connaissance, une seule par séance.
+  // On regroupe provisoirement toutes les questions d'un thème dans une seule famille, puis on remet les familles d'origine.
+  const saved = await db.execute<{ id: number; family: string | null }>(sql`select id, family from questions where domain_id = (select id from domains where code = 'environment')`);
+  await db.execute(sql`update questions set family = 'smoke-family' where domain_id = (select id from domains where code = 'environment')`);
+  const fam = await startPractice(bob, { size: 6, domainCode: "environment", mistakes: false, locale: "en" });
+  const [famRows] = fam.ok ? await db.execute<{ n: number }>(sql`select count(*)::int as n from attempt_questions aq join attempts a on a.id = aq.attempt_id where a.public_id = ${fam.publicId}`) : [{ n: -1 }];
+  for (const r of saved) await db.update(schema.questions).set({ family: r.family }).where(eq(schema.questions.id, Number(r.id)));
+  check("famille : une seule formulation par séance", fam.ok && Number(famRows.n) === 1, `${famRows.n} question(s)`);
   const bobView = await startPractice(bob, { size: 20, domainCode: "physics", mistakes: false, locale: "en" });
   if (bobView.ok) {
     const bv = await getQuestionView(bob, bobView.publicId, null, "en");

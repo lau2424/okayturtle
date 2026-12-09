@@ -78,6 +78,9 @@ export const questions = pgTable("questions", {
   isMock: boolean("is_mock").notNull().default(false),
   // Clé stable du fichier d'import : empêche d'importer deux fois la même question.
   importKey: text("import_key").unique(),
+  // Famille : les questions qui testent la même connaissance sous des formulations différentes portent la même valeur.
+  // Une séance ne sert jamais deux questions de la même famille. Vide : la question est seule dans sa famille.
+  family: text("family"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 

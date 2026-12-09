@@ -58,7 +58,7 @@ La liste définitive et son découpage par fédération viennent des fiches de `
 - Exacte selon le document source, et vérifiée par script si elle contient un calcul.
 - Une seule réponse défendable.
 - Explication utile à quelqu'un qui s'est trompé.
-- Ni doublon ni quasi-doublon d'une question existante.
+- Ni doublon ni quasi-doublon d'une question existante, sauf les **reformulations voulues** (décision du porteur du projet, 2026-12-09) : une même connaissance peut être posée sous plusieurs angles, à condition que ces questions portent la même famille (`family`), pour qu'une séance n'en serve qu'une.
 - Rattachée à au moins un couple fédération et niveau.
 
 ## Visibilité

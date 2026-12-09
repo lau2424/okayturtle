@@ -49,9 +49,18 @@ async function pickQuestions(opts: {
         order by aq.answered_at desc limit 1
       ) = false`
     : sql``;
+  // Une seule question par famille (même connaissance, formulations différentes) : dans chaque famille on garde
+  // la formulation la moins vue, puis on sert d'abord les familles les moins vues.
   const rows = await db.execute<Picked>(sql`
-    select q.id as question_id, v.id as variant_id
+    select question_id, variant_id from (
+    select distinct on (fam) q.id as question_id, v.id as variant_id, fam, seen, sum(seen) over (partition by fam) as fam_seen
     from questions q
+    cross join lateral (select coalesce(q.family, 'q' || q.id) as fam) fam_key
+    cross join lateral (
+      select count(*) as seen from attempt_questions aq
+      join attempts a on a.id = aq.attempt_id
+      where a.user_id = ${opts.userId} and aq.question_id = q.id
+    ) seen_count
     join question_scopes s on s.question_id = q.id and s.level_id = ${opts.levelId}
     join question_variants v on v.question_id = q.id and v.units in ('any', ${opts.units})
     where q.status = 'validated'
@@ -62,11 +71,9 @@ async function pickQuestions(opts: {
       ${mockFilter}
       ${domainFilter}
       ${mistakesFilter}
-    order by (
-      select count(*) from attempt_questions aq
-      join attempts a on a.id = aq.attempt_id
-      where a.user_id = ${opts.userId} and aq.question_id = q.id
-    ) asc, random()
+    order by fam, seen asc, random()
+    ) one_per_family
+    order by fam_seen asc, random()
     limit ${opts.limit}
   `);
   return rows.map((r) => ({ question_id: Number(r.question_id), variant_id: Number(r.variant_id) }));
