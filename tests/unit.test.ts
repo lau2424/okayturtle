@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isPassed, percent } from "../src/lib/scoring";
 import { dirOf, isLocale, pickLocale } from "../src/lib/i18n/config";
 import { canonicalEmail } from "../src/lib/canonical-email";
-import { newAccessWindow } from "../src/lib/access-window";
+import { effectiveStart, newAccessWindow } from "../src/lib/access-window";
 import { parseInviteList } from "../src/lib/invite-list";
 import { nextTargetPath, parseNextTarget } from "../src/lib/next-cookie";
 import { isPackSize, packTotalCents, unitPriceCents, unitsExpireAt, type PackSize } from "../src/lib/center-offers";
@@ -186,5 +186,15 @@ describe("destination après connexion", () => {
     expect(parseNextTarget("https://evil.test")).toBeNull();
     expect(parseNextTarget(undefined)).toBeNull();
     expect(nextTargetPath({ kind: "invite", id: "abcdefghijklmnop1234" }, "fr")).toBe("/fr/invite?id=abcdefghijklmnop1234");
+  });
+});
+
+describe("début effectif d'un droit", () => {
+  const d = (s: string) => new Date(s + "T00:00:00Z");
+  it("droit ouvert sans accès en cours : commence à l'ouverture", () => {
+    expect(effectiveStart(d("2026-12-09"), d("2027-01-08"), 30)).toEqual(d("2026-12-09"));
+  });
+  it("Divemaster offert pendant un moniteur jusqu'au 7 janvier : commence le 7 janvier", () => {
+    expect(effectiveStart(d("2026-12-09"), d("2027-02-06"), 30)).toEqual(d("2027-01-07"));
   });
 });

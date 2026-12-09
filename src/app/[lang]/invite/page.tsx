@@ -103,7 +103,6 @@ export default async function InvitePage({
         <input type="hidden" name="id" value={view.publicId} />
         <h2 className="text-xl">{v.existingTitle}</h2>
         <p>{v.existing}</p>
-        {limited}
         <button className="btn btn-primary" type="submit">{v.sendLink}</button>
       </form>
     );
@@ -120,6 +119,7 @@ export default async function InvitePage({
           {levelName && (<><dt className="font-bold">{v.level}</dt><dd>{levelName}</dd></>)}
           <dt className="font-bold">{v.for}</dt><dd className="break-all">{view.email}</dd>
         </dl>
+        {limited}
         {action}
       </div>
     </section>

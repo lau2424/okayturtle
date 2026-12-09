@@ -140,6 +140,7 @@ export default async function CenterPage({ params }: { params: Promise<{ lang: s
         <p className="flex flex-wrap gap-2">
           <Link className="btn btn-primary" href={`/${lang}/center/buy`}>{c.buy}</Link>
           <Link className="btn btn-light" href={`/${lang}/center/invite`}>{c.invite}</Link>
+          <Link className="btn btn-light" href={`/${lang}/center/students`}>{c.studentsLink}</Link>
         </p>
       </div>
       <div className="card card-flat stack">

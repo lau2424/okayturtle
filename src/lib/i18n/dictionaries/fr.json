@@ -241,7 +241,16 @@
     "centerTitle": "Centre de plongée",
     "centerOpen": "Ouvrir mon espace centre",
     "centerInvite": "Tu gères un centre de plongée ? Crée un espace centre",
-    "deleteCenter": "Ferme ton espace centre avant de supprimer ton compte."
+    "deleteCenter": "Ferme ton espace centre avant de supprimer ton compte.",
+    "period": "Accès {tier} du {start} au {end}",
+    "upcoming": "à venir",
+    "offeredBy": "offert par {center}",
+    "centersTitle": "Centres de plongée",
+    "centersHint": "Ces centres t'ont offert un accès. Le partage leur montre tes scores et tes examens blancs, rien d'autre.",
+    "sharing": "{center} voit ta progression.",
+    "notSharing": "{center} ne voit pas ta progression.",
+    "shareStart": "Partager ma progression",
+    "shareStop": "Arrêter le partage"
   },
   "domains": {
     "physics": "Physique",
@@ -410,7 +419,22 @@
     "cancelledOk": "Invitation annulée.",
     "resendStock": "Plus d'accès disponible pour renvoyer cette invitation.",
     "resendFailed": "L'e-mail n'a pas pu partir. Réessaie plus tard.",
-    "actionFailed": "Cette invitation ne peut plus être modifiée."
+    "actionFailed": "Cette invitation ne peut plus être modifiée.",
+    "studentsTitle": "Élèves",
+    "studentsLink": "Mes élèves",
+    "noStudent": "Aucun élève n'a encore activé d'invitation.",
+    "since": "depuis le {date}",
+    "offeredUntil": "Accès offert jusqu'au {date}",
+    "noOffered": "Aucun accès offert en ce moment",
+    "sharingOn": "Partage sa progression",
+    "sharingOff": "Ne partage pas sa progression",
+    "unitsUsed": "{n} accès utilisé(s)",
+    "extend": "Prolonger de 30 jours",
+    "extendTier": "Accès à ajouter",
+    "extended": "Accès prolongé jusqu'au {date}. L'élève est prévenu par e-mail.",
+    "extendNoStock": "Plus d'accès disponible pour ce palier. Achète des accès ou annule une invitation en attente.",
+    "extendFailed": "Cet élève ne peut plus être prolongé.",
+    "extendHint": "Un accès est utilisé tout de suite. Les 30 jours s'ajoutent après l'accès en cours de l'élève."
   },
   "invite": {
     "title": "{center} t'offre 30 jours",

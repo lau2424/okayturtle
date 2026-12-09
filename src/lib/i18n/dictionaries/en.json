@@ -241,7 +241,16 @@
     "centerTitle": "Dive center",
     "centerOpen": "Open my center space",
     "centerInvite": "You run a dive center? Create a center space",
-    "deleteCenter": "Close your center space before deleting your account."
+    "deleteCenter": "Close your center space before deleting your account.",
+    "period": "{tier} access from {start} to {end}",
+    "upcoming": "upcoming",
+    "offeredBy": "offered by {center}",
+    "centersTitle": "Dive centers",
+    "centersHint": "These centers offered you access. Sharing shows them your scores and practice exams, nothing else.",
+    "sharing": "{center} sees your progress.",
+    "notSharing": "{center} does not see your progress.",
+    "shareStart": "Share my progress",
+    "shareStop": "Stop sharing"
   },
   "domains": {
     "physics": "Physics",
@@ -410,7 +419,22 @@
     "cancelledOk": "Invitation cancelled.",
     "resendStock": "No access available to resend this invitation.",
     "resendFailed": "The email could not be sent. Try again later.",
-    "actionFailed": "This invitation can no longer be changed."
+    "actionFailed": "This invitation can no longer be changed.",
+    "studentsTitle": "Students",
+    "studentsLink": "My students",
+    "noStudent": "No student has activated an invitation yet.",
+    "since": "since {date}",
+    "offeredUntil": "Offered access until {date}",
+    "noOffered": "No access offered at the moment",
+    "sharingOn": "Shares their progress",
+    "sharingOff": "Does not share their progress",
+    "unitsUsed": "{n} access used",
+    "extend": "Extend by 30 days",
+    "extendTier": "Access to add",
+    "extended": "Access extended until {date}. The student has been told by email.",
+    "extendNoStock": "No access available for this level. Buy access or cancel a pending invitation.",
+    "extendFailed": "This student can no longer be extended.",
+    "extendHint": "One access is used right away. The 30 days are added after the student's current access."
   },
   "invite": {
     "title": "{center} gives you 30 days",

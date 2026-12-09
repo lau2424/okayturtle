@@ -16,6 +16,7 @@ import { getCenterStock } from "../src/lib/dal/center-stock";
 import { handleStripeEvent } from "../src/lib/dal/billing";
 import { activateInvitation, cancelInvitation, getInvitationByPublicId, getInvitationByToken, listCenterInvitations, resendInvitation, sendInvitations } from "../src/lib/dal/center-invitations";
 import { parseInviteList } from "../src/lib/invite-list";
+import { extendStudent, listCenterStudents, listMyAccessPeriods, listMyCenters, setShareConsent } from "../src/lib/dal/center-students";
 import { hashToken } from "../src/lib/ids";
 
 let failures = 0;
@@ -378,6 +379,50 @@ async function main() {
   check("centre suspendu : invitation affichée comme indisponible", (await getInvitationByToken(tB.token))?.state === "center-unavailable");
   check("centre suspendu : plus d'envoi", !(await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("apres") })).ok);
   check("centre suspendu : accès déjà ouvert conservé", (await getAccess(student1.id)).tier === "divemaster");
+  await applyCenterDecision(adminRow.id, hostPid, "reactivate", "");
+
+  // --- Étape 4 : élèves, prolongation, accès offerts, partage ---
+  const students = await listCenterStudents(hc);
+  const row1 = students.find((r) => r.email === em("eleve1"));
+  const row3 = students.find((r) => r.email === em("eleve3"));
+  check("élèves du centre : ceux qui ont activé, pas les invitations en attente", students.length === 4 && !!row1 && !!row3, String(students.length));
+  check("élèves : partage selon l'accord", row1?.sharing === true && row3?.sharing === false);
+  check("élèves : fin de l'accès offert", daysFromNow(row1?.offeredEndsAt ?? null) === 30 && row1?.unitsUsed === 1);
+  st = await getCenterStock(hc);
+  const availBefore = st.divemaster.available, stockBefore = st.divemaster.stock;
+  check("avant prolongation : une place disponible", availBefore === 1, `${stockBefore}/${availBefore}`);
+  const ext = await extendStudent(hc, host.id, student1.publicId, "divemaster");
+  check("prolongation : 30 jours de plus après l'accès en cours", ext.ok && daysFromNow(ext.endsAt) === 60);
+  st = await getCenterStock(hc);
+  check("prolongation : une unité débitée", st.divemaster.stock === stockBefore - 1 && st.divemaster.available === 0);
+  const [extMove] = await db.execute<{ n: number }>(sql`select count(*)::int as n from center_unit_movements where center_id = ${hc} and kind = 'extension'`);
+  check("prolongation : inscrite au journal", Number(extMove.n) === 1);
+  const ext2 = await extendStudent(hc, host.id, student1.publicId, "divemaster");
+  check("prolongation : refusée si les places restantes sont réservées par des invitations", !ext2.ok && ext2.reason === "no-stock" && (await getCenterStock(hc)).divemaster.stock === stockBefore - 1);
+  check("prolongation : refusée sans stock moniteur", !(await extendStudent(hc, host.id, student1.publicId, "instructor")).ok);
+  const stranger = await extendStudent(hc, host.id, buyer.publicId, "divemaster");
+  check("prolongation : refusée pour un compte qui n'est pas élève du centre", !stranger.ok && stranger.reason === "not-found");
+  check("élèves : deux unités utilisées pour eleve1", (await listCenterStudents(hc)).find((r) => r.email === em("eleve1"))?.unitsUsed === 2);
+
+  const periods3 = await listMyAccessPeriods(student3.id);
+  const inst = periods3.find((p) => p.tier === "instructor");
+  const dmUp = periods3.find((p) => p.tier === "divemaster");
+  check("accès de l'élève : moniteur en cours, sans centre", !!inst && !inst.upcoming && inst.centerName === null);
+  check("accès de l'élève : Divemaster offert à venir, après le moniteur", !!dmUp && dmUp.upcoming && dmUp.centerName === "Centre Hôte" && daysFromNow(dmUp.startsAt) === 30 && daysFromNow(dmUp.endsAt) === 60);
+  const periods1 = await listMyAccessPeriods(student1.id);
+  check("accès de l'élève : offert en cours, puis prolongation à venir", periods1.length === 2 && !periods1[0].upcoming && periods1[1].upcoming && periods1.every((p) => p.centerName === "Centre Hôte"));
+
+  const my1 = await listMyCenters(student1.id);
+  check("centres de l'élève : partage actif", my1.length === 1 && my1[0].sharing && my1[0].name === "Centre Hôte");
+  await setShareConsent(student1.id, my1[0].centerPublicId, false);
+  check("retrait de l'accord : le centre ne voit plus le partage", (await listCenterStudents(hc)).find((r) => r.email === em("eleve1"))?.sharing === false);
+  await setShareConsent(student1.id, my1[0].centerPublicId, true);
+  check("nouvel accord : partage rétabli", (await listMyCenters(student1.id))[0].sharing);
+  check("accord pour un centre sans lien : sans effet", (await setShareConsent(student1.id, buyerCenter.publicId, true)) && (await listMyCenters(student1.id)).length === 1);
+
+  await applyCenterDecision(adminRow.id, hostPid, "suspend", "Contrôle");
+  const extSusp = await extendStudent(hc, host.id, student3.publicId, "divemaster");
+  check("centre suspendu : pas de prolongation", !extSusp.ok && extSusp.reason === "not-approved");
   await applyCenterDecision(adminRow.id, hostPid, "reactivate", "");
 
   await db.execute(sql`delete from stripe_events where event_id like 'evt_c_%'`);

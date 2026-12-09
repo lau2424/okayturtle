@@ -13,6 +13,7 @@ import { applyForCenter, closeMyCenter, getMyCenterId } from "@/lib/dal/centers"
 import { createCenterCheckout } from "@/lib/dal/center-billing";
 import { cancelInvitation, resendInvitation, sendInvitations } from "@/lib/dal/center-invitations";
 import { parseInviteList } from "@/lib/invite-list";
+import { extendStudent } from "@/lib/dal/center-students";
 import { isPackSize, type PackSize } from "@/lib/center-offers";
 import { COUNTRIES } from "@/lib/profile";
 import { isProd } from "@/lib/config";
@@ -154,4 +155,20 @@ export async function invitationRowAction(formData: FormData): Promise<void> {
   }
   revalidatePath(`/${locale}/center`);
   redirect(`/${locale}/center/invite?m=${m}`);
+}
+
+/** Prolongation d'un élève par le centre (règle 28). Le résultat est annoncé par un paramètre d'adresse. */
+export async function extendStudentAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/center`);
+  const input = z
+    .object({ tier: z.enum(["divemaster", "instructor"]), student: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/) })
+    .safeParse({ tier: formData.get("tier"), student: formData.get("student") });
+  const centerId = await getMyCenterId(user.id);
+  if (!input.success || !centerId) redirect(`/${locale}/center/students?m=failed`);
+  const r = await extendStudent(centerId, user.id, input.data.student, input.data.tier);
+  revalidatePath(`/${locale}/center`);
+  if (!r.ok) redirect(`/${locale}/center/students?m=${r.reason === "no-stock" ? "stock" : "failed"}`);
+  redirect(`/${locale}/center/students?m=extended&until=${r.endsAt.toISOString().slice(0, 10)}`);
 }

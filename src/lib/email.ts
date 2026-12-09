@@ -218,6 +218,29 @@ ${msg.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("\n")}
   return failed;
 }
 
+const extendedCopy = {
+  en: {
+    subject: "{center} extended your access",
+    body: "{center} gave you 30 more days of {tier} access on Okay Turtle. Your access now runs until {date}.",
+    cta: "Keep practising",
+  },
+  fr: {
+    subject: "{center} a prolongé ton accès",
+    body: "{center} t'offre 30 jours de plus d'accès {tier} sur Okay Turtle. Ton accès court maintenant jusqu'au {date}.",
+    cta: "Continuer à m'entraîner",
+  },
+} as const;
+
+/** Prolongation par un centre : e-mail d'information, aucun geste demandé à l'élève (règle 28 de docs/21). */
+export async function sendAccessExtendedEmail(to: string, locale: string, centerName: string, tier: "divemaster" | "instructor", endsAt: Date, url: string): Promise<void> {
+  const fr = locale === "fr";
+  const c = fr ? extendedCopy.fr : extendedCopy.en;
+  const tierLabel = tier === "instructor" ? (fr ? "Moniteur" : "Instructor") : "Divemaster";
+  const date = new Intl.DateTimeFormat(fr ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(endsAt);
+  const fill = (x: string) => x.replace("{center}", centerName).replace("{tier}", tierLabel).replace("{date}", date);
+  await sendNotice(to, { subject: fill(c.subject), paragraphs: [fill(c.body)], cta: { label: c.cta, url } });
+}
+
 /** Alerte envoyée aux administrateurs à chaque connexion à l'admin. Aucun lien ni jeton dans ce message. */
 export async function sendAdminLoginAlert(to: string[], ip: string): Promise<void> {
   const key = process.env.RESEND_API_KEY;

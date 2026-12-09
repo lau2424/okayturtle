@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { useState } from "react";
-import { applyCenterAction, closeCenterAction, sendInvitationsAction, type CenterFormState, type InviteFormState } from "@/app/center-actions";
+import { useFormStatus } from "react-dom";
+import { applyCenterAction, closeCenterAction, extendStudentAction, sendInvitationsAction, type CenterFormState, type InviteFormState } from "@/app/center-actions";
 import type { FormState } from "@/app/actions";
 
 type ApplyLabels = {
@@ -150,6 +151,38 @@ export function InviteForm({
         </div>
       )}
       <button className="btn btn-primary" type="submit" disabled={pending}>{labels.submit}</button>
+    </form>
+  );
+}
+
+function ExtendButton({ label, aria }: { label: string; aria: string }) {
+  // Désactivé pendant l'envoi : un double clic débiterait deux unités.
+  const { pending } = useFormStatus();
+  return <button className="btn btn-light btn-sm" type="submit" disabled={pending} aria-label={aria}>{label}</button>;
+}
+
+/** Prolongation d'un élève (écran C7) : choix du palier, puis une unité débitée tout de suite. */
+export function ExtendForm({
+  lang, student, email, tiers, labels,
+}: {
+  lang: string; student: string; email: string;
+  tiers: { key: "divemaster" | "instructor"; name: string; available: number }[];
+  labels: { extend: string; tier: string };
+}) {
+  const usable = tiers.filter((t) => t.available > 0);
+  if (usable.length === 0) return null;
+  return (
+    <form action={extendStudentAction} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="student" value={student} />
+      {usable.length === 1 ? (
+        <input type="hidden" name="tier" value={usable[0].key} />
+      ) : (
+        <select className="field w-auto py-1" name="tier" aria-label={`${labels.tier} : ${email}`} defaultValue={usable[0].key}>
+          {usable.map((t) => (<option key={t.key} value={t.key}>{t.name}</option>))}
+        </select>
+      )}
+      <ExtendButton label={usable.length === 1 ? `${labels.extend} · ${usable[0].name}` : labels.extend} aria={`${labels.extend} : ${email}`} />
     </form>
   );
 }

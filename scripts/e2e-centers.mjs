@@ -223,6 +223,42 @@ try {
   await page.goto(BASE + "/fr/center");
   ok("tableau de bord : 8 en stock, aucune en attente", (await stockCells(page)) === "8|0|8", await stockCells(page));
 
+  // Élèves et prolongation (étape 4).
+  await page.getByRole("link", { name: "Mes élèves" }).click();
+  await page.getByRole("heading", { name: "Élèves" }).waitFor();
+  ok("élèves : les deux élèves activés listés", (await page.getByRole("listitem").filter({ hasText: "@flow.test" }).count()) === 2);
+  ok("élèves : partage affiché selon l'accord", (await page.getByRole("listitem").filter({ hasText: studentNew }).textContent()).includes("Partage sa progression")
+    && (await page.getByRole("listitem").filter({ hasText: studentOld }).textContent()).includes("Ne partage pas"));
+  ok("élèves : pas de débordement horizontal sur mobile", await noOverflow(page));
+  await shot(page, "c10-eleves");
+  await page.getByRole("button", { name: `Prolonger de 30 jours : ${studentNew}` }).click();
+  await page.waitForURL("**/center/students?m=extended*");
+  ok("prolongation : confirmée", (await page.locator("main [role=status]").textContent()).includes("Accès prolongé jusqu'au"));
+  const [ext] = await sql`select max(round(extract(epoch from e.ends_at - now()) / 86400)) as days, count(*)::int as n
+    from entitlements e join users u on u.id = e.user_id where u.email = ${studentNew} and e.source = 'center'`;
+  ok("prolongation : 30 jours ajoutés après l'accès offert (fin à 60 jours)", Number(ext.days) === 60 && ext.n === 2, `${ext.days} j, ${ext.n} droits`);
+  await page.goto(BASE + "/fr/center");
+  ok("prolongation : une unité de moins en stock", (await stockCells(page)) === "7|0|7", await stockCells(page));
+
+  // Page Compte de l'élève : accès à venir, « offert par », partage.
+  await op.goto(BASE + "/fr/account");
+  const accountText = await op.textContent("main");
+  ok("compte élève : Divemaster offert à venir après le moniteur", accountText.includes("à venir") && accountText.includes("offert par Centre E2E"));
+  ok("compte élève : centre listé, sans partage", accountText.includes("Centre E2E ne voit pas ta progression"));
+  ok("compte élève : pas de débordement horizontal sur mobile", await noOverflow(op));
+  await shot(op, "e07-compte");
+  await op.getByRole("button", { name: "Partager ma progression : Centre E2E" }).click();
+  await op.getByText("Centre E2E voit ta progression.").waitFor();
+  ok("compte élève : partage activé", true);
+  await page.goto(BASE + "/fr/center/students");
+  ok("élèves : le centre voit le nouvel accord", (await page.getByRole("listitem").filter({ hasText: studentOld }).textContent()).includes("Partage sa progression"));
+  await op.goto(BASE + "/fr/account");
+  await op.getByRole("button", { name: "Arrêter le partage : Centre E2E" }).click();
+  await op.getByText("Centre E2E ne voit pas ta progression.").waitFor();
+  await page.reload();
+  ok("élèves : retrait de l'accord visible tout de suite", (await page.getByRole("listitem").filter({ hasText: studentOld }).textContent()).includes("Ne partage pas"));
+  await page.goto(BASE + "/fr/center");
+
   // Fermeture.
   await page.getByLabel("Tape CLOSE pour confirmer").fill("CLOSE");
   await page.getByRole("button", { name: "Fermer l'espace centre" }).click();

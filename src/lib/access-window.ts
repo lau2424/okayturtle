@@ -29,3 +29,13 @@ export function newAccessWindow(
   }
   return { startsAt: now, endsAt: new Date(base + days * DAY_MS) };
 }
+
+/**
+ * Début effectif d'un droit, pour l'affichage. Un droit est enregistré de sa date d'ouverture jusqu'à
+ * « fin des accès qui le couvraient déjà + days » : ses jours à lui sont les `days` derniers.
+ * Exemple : Divemaster offert pendant un accès moniteur, il commence à la fin du moniteur.
+ */
+export function effectiveStart(startsAt: Date, endsAt: Date, days: number): Date {
+  const lastDays = new Date(endsAt.getTime() - days * DAY_MS);
+  return lastDays > startsAt ? lastDays : startsAt;
+}

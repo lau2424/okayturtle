@@ -2,7 +2,8 @@ import Link from "next/link";
 import { pageContext, formatDate } from "@/lib/page";
 import { requireUser } from "@/lib/dal/auth";
 import { getLevelSummary } from "@/lib/dal/catalog";
-import { getAccess } from "@/lib/dal/access";
+import { listMyAccessPeriods, listMyCenters } from "@/lib/dal/center-students";
+import { shareAction } from "../../invite-actions";
 import { logoutAction } from "../../actions";
 import { DeleteForm, PreferencesForm } from "@/components/AccountForms";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -13,7 +14,8 @@ import { getMyCenter } from "@/lib/dal/centers";
 export default async function AccountPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ saved?: string }> }) {
   const { lang, t } = await pageContext(params);
   const user = await requireUser(lang);
-  const [level, access] = await Promise.all([getLevelSummary(user.levelId), getAccess(user.id)]);
+  const [level, periods, myCenters] = await Promise.all([getLevelSummary(user.levelId), listMyAccessPeriods(user.id), listMyCenters(user.id)]);
+  const tierName = (k: string) => (k === "instructor" ? t.pricing.instructor : t.pricing.dm);
   const { saved } = await searchParams;
   const profile = await getProfile(user);
   const center = await getMyCenter(user.id);
@@ -29,12 +31,48 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           {level ? `${level.federationName} · ${level.levelName}` : "—"}{" "}
           <Link className="link" href={`/${lang}/start`}>{t.dash.changeLevel}</Link>
         </p>
-        <p>
+        <div>
           <span className="label">{t.account.access}</span>
-          {access.tier && access.endsAt ? `${t.account.until.replace("{tier}", access.tier === "instructor" ? t.pricing.instructor : t.pricing.dm)} ${formatDate(access.endsAt, lang)}` : t.account.none}{" "}
-          <Link className="link" href={`/${lang}/pricing`}>{t.nav.pricing}</Link>
-        </p>
+          {periods.length === 0 ? (
+            <p>{t.account.none} <Link className="link" href={`/${lang}/pricing`}>{t.nav.pricing}</Link></p>
+          ) : (
+            // Accès en cours et à venir, avec le centre qui l'a offert (écran E7).
+            <ul className="flex flex-col gap-2">
+              {periods.map((p, i) => (
+                <li key={i}>
+                  {p.upcoming
+                    ? t.account.period.replace("{tier}", tierName(p.tier)).replace("{start}", formatDate(p.startsAt, lang)).replace("{end}", formatDate(p.endsAt, lang))
+                    : `${t.account.until.replace("{tier}", tierName(p.tier))} ${formatDate(p.endsAt, lang)}`}
+                  {p.upcoming && <span className="tag tag-sky ms-2">{t.account.upcoming}</span>}
+                  {p.centerName && <span className="block text-sm muted">{t.account.offeredBy.replace("{center}", p.centerName)}</span>}
+                </li>
+              ))}
+              <li><Link className="link" href={`/${lang}/pricing`}>{t.nav.pricing}</Link></li>
+            </ul>
+          )}
+        </div>
       </div>
+      {myCenters.length > 0 && (
+        <div className="card stack">
+          <h2 className="text-2xl">{t.account.centersTitle}</h2>
+          <p className="muted">{t.account.centersHint}</p>
+          <ul className="stack">
+            {myCenters.map((mc) => (
+              <li key={mc.centerPublicId} className="flex flex-wrap items-center justify-between gap-2">
+                <span>{(mc.sharing ? t.account.sharing : t.account.notSharing).replace("{center}", mc.name)}</span>
+                <form action={shareAction}>
+                  <input type="hidden" name="lang" value={lang} />
+                  <input type="hidden" name="center" value={mc.centerPublicId} />
+                  <input type="hidden" name="share" value={mc.sharing ? "off" : "on"} />
+                  <button className="btn btn-light btn-sm" type="submit" aria-label={`${mc.sharing ? t.account.shareStop : t.account.shareStart} : ${mc.name}`}>
+                    {mc.sharing ? t.account.shareStop : t.account.shareStart}
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="card card-flat stack">
         <h2 className="text-2xl">{t.account.centerTitle}</h2>
         <p>
