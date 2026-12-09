@@ -43,21 +43,26 @@ async function manager(centerId: number) {
  * Le stock, lui, se lit déjà sur la date : cette tâche ne fait que tenir le journal et les invitations à jour.
  */
 async function handleExpiredLots(): Promise<{ lots: number; cancelled: number }> {
-  const lots = await db.execute<{ id: number; center_id: number; tier: string; units_left: number }>(sql`
-    select o.id, o.center_id, o.tier, (o.pack_size - o.units_used - o.units_refunding - o.units_refunded)::int as units_left
+  const lots = await db.execute<{ id: number; center_id: number; tier: string }>(sql`
+    select o.id, o.center_id, o.tier
     from center_orders o
     where o.status = 'paid' and o.expires_at <= now()
-      and not exists (select 1 from center_unit_movements m where m.order_id = o.id and m.kind = 'expiry')
+      and not exists (select 1 from center_unit_movements m where m.order_id = o.id and m.kind in ('expiry', 'closure'))
   `);
   let cancelledTotal = 0;
   for (const lot of lots) {
     const centerId = Number(lot.center_id);
     const cancelled = await db.transaction(async (tx) => {
       await lockCenter(tx, centerId);
-      const [again] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from center_unit_movements where order_id = ${lot.id} and kind = 'expiry'`);
-      if (Number(again.n) > 0) return [];
+      // Relu sous verrou : un remboursement ou une contestation a pu changer le lot depuis la liste.
+      const [row] = await tx.execute<{ status: string; units_left: number; done: number }>(sql`
+        select status, (pack_size - units_used - units_refunding - units_refunded)::int as units_left,
+               (select count(*)::int from center_unit_movements where order_id = ${lot.id} and kind in ('expiry', 'closure')) as done
+        from center_orders where id = ${lot.id} for update
+      `);
+      if (!row || row.status !== "paid" || Number(row.done) > 0) return [];
       // Mouvement écrit même à zéro : il marque le lot comme traité.
-      await tx.insert(schema.centerUnitMovements).values({ centerId, orderId: Number(lot.id), kind: "expiry", quantity: -Number(lot.units_left) });
+      await tx.insert(schema.centerUnitMovements).values({ centerId, orderId: Number(lot.id), kind: "expiry", quantity: -Number(row.units_left) });
       return cancelExcessInvitations(tx, centerId, lot.tier as AccessTier);
     });
     if (cancelled.length > 0) {
@@ -97,7 +102,16 @@ async function sendReminders(): Promise<number> {
     const [inv] = await db
       .update(schema.centerInvitations)
       .set({ reminderSentAt: new Date(), reminderTokenHash: tokenHash })
-      .where(and(eq(schema.centerInvitations.id, id), isNull(schema.centerInvitations.reminderSentAt), eq(schema.centerInvitations.status, "pending")))
+      // Mêmes conditions qu'à la sélection : un renvoi entre-temps (nouvelle date d'envoi) n'est pas rappelé.
+      .where(
+        and(
+          eq(schema.centerInvitations.id, id),
+          isNull(schema.centerInvitations.reminderSentAt),
+          eq(schema.centerInvitations.status, "pending"),
+          lte(schema.centerInvitations.sentAt, new Date(Date.now() - REMINDER_AFTER_DAYS * DAY_MS)),
+          gt(schema.centerInvitations.expiresAt, new Date()),
+        ),
+      )
       .returning();
     if (!inv) continue;
     const [center] = await db.select({ name: schema.diveCenters.name }).from(schema.diveCenters).where(eq(schema.diveCenters.id, inv.centerId)).limit(1);

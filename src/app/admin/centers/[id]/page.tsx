@@ -2,13 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCenterDetail, MAX_GIFT_UNITS } from "@/lib/dal/admin-centers";
 import type { CenterStatus } from "@/lib/dal/centers";
-import { decideCenterAction, giftUnitsAction } from "../../actions";
+import { decideCenterAction, giftUnitsAction, restoreLotAction } from "../../actions";
 import { LocalTime } from "@/components/LocalTime";
 
 const STATUS: Record<CenterStatus, string> = { pending: "À valider", approved: "Validé", refused: "Refusé", suspended: "Suspendu", closed: "Fermé" };
 const MOVE: Record<string, string> = {
   credit: "Crédit (paiement)", activation: "Activation", extension: "Prolongation", refund_requested: "Remboursement demandé",
   refund_confirmed: "Remboursement confirmé", refund_cancelled: "Remboursement annulé", expiry: "Expiration", gift: "Unités offertes", dispute: "Contestation",
+  dispute_won: "Contestation gagnée", closure: "Fermeture du centre",
 };
 const INVITE: Record<string, string> = { pending: "En attente", expired: "Expirée", activated: "Activée", cancelled: "Annulée", failed: "Échec d'envoi" };
 const TIER: Record<string, string> = { divemaster: "Divemaster", instructor: "Moniteur" };
@@ -43,6 +44,8 @@ export default async function CenterDetailPage({ params, searchParams }: { param
       <h1 className="text-3xl">{c.name}</h1>
       {m === "gift-ok" && <p className="notice" role="status">Unités offertes ajoutées au stock.</p>}
       {m === "gift-failed" && <p className="notice notice-warn" role="alert">Unités non ajoutées : centre ni validé ni suspendu, ou saisie incomplète.</p>}
+      {m === "restore-ok" && <p className="notice" role="status">Lot rétabli : ses unités restantes sont revenues au stock. Le centre reste suspendu tant que tu ne le réactives pas.</p>}
+      {m === "restore-failed" && <p className="notice notice-warn" role="alert">Ce lot n&apos;est plus contesté.</p>}
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="card card-flat stack text-sm">
@@ -94,8 +97,18 @@ export default async function CenterDetailPage({ params, searchParams }: { param
             {d.lots.map((l) => (
               <tr key={l.publicId}>
                 <td>{date(l.paidAt)}</td><td>{TIER[l.tier]}</td><td>{l.packSize}{l.gift && <span className="tag tag-sky ms-1">offert</span>}</td>
-                <td>{l.used}</td><td>{l.refunding}</td><td>{l.refunded}</td><td>{l.status === "paid" ? l.left : 0}</td><td>{date(l.expiresAt)}</td>
-                <td>{eur(l.amountCents)}</td><td>{l.amountRefundedCents > 0 ? eur(l.amountRefundedCents) : "—"}</td><td>{l.status}</td>
+                <td>{l.used}</td><td>{l.refunding}</td><td>{l.refunded}</td><td>{l.left}</td><td>{date(l.expiresAt)}</td>
+                <td>{eur(l.amountCents)}</td><td>{l.amountRefundedCents > 0 ? eur(l.amountRefundedCents) : "—"}</td>
+                <td>
+                  {l.status}
+                  {l.status === "disputed" && (
+                    <form action={restoreLotAction}>
+                      <input type="hidden" name="center" value={c.publicId} />
+                      <input type="hidden" name="lot" value={l.publicId} />
+                      <button className="btn btn-light btn-sm" type="submit">Rétablir (contestation gagnée)</button>
+                    </form>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

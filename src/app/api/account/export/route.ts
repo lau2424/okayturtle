@@ -27,8 +27,13 @@ export async function GET() {
     .from(schema.orders)
     .where(eq(schema.orders.userId, user.id));
   const access = await db
-    .select({ tier: schema.entitlements.tier, source: schema.entitlements.source, startsAt: schema.entitlements.startsAt, endsAt: schema.entitlements.endsAt })
+    .select({
+      tier: schema.entitlements.tier, source: schema.entitlements.source, startsAt: schema.entitlements.startsAt, endsAt: schema.entitlements.endsAt,
+      offeredBy: schema.diveCenters.name,
+    })
     .from(schema.entitlements)
+    .leftJoin(schema.centerOrders, eq(schema.centerOrders.id, schema.entitlements.centerOrderId))
+    .leftJoin(schema.diveCenters, eq(schema.diveCenters.id, schema.centerOrders.centerId))
     .where(eq(schema.entitlements.userId, user.id));
   const reports = await db
     .select({ kind: schema.reports.kind, locale: schema.reports.locale, comment: schema.reports.comment, proposedText: schema.reports.proposedText, createdAt: schema.reports.createdAt })
@@ -39,7 +44,8 @@ export async function GET() {
   const [center] = await db
     .select({
       name: schema.diveCenters.name, country: schema.diveCenters.country, vatNumber: schema.diveCenters.vatNumber, website: schema.diveCenters.website,
-      emailLanguage: schema.diveCenters.emailLocale, status: schema.diveCenters.status, createdAt: schema.diveCenters.createdAt,
+      emailLanguage: schema.diveCenters.emailLocale, status: schema.diveCenters.status, statusReason: schema.diveCenters.reviewNote,
+      createdAt: schema.diveCenters.createdAt,
     })
     .from(schema.diveCenters)
     .where(eq(schema.diveCenters.managerUserId, user.id));

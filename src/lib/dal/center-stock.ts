@@ -25,6 +25,8 @@ export async function getCenterStock(centerId: number, tx?: Tx): Promise<CenterS
            min(expires_at) filter (where pack_size - units_used - units_refunding - units_refunded > 0) as next_expiry
     from center_orders
     where center_id = ${centerId} and status = 'paid' and expires_at > now()
+      -- Un centre fermé n'a plus de stock : ses unités sont perdues (règle 43).
+      and not exists (select 1 from dive_centers c where c.id = center_orders.center_id and c.status = 'closed')
     group by tier
   `);
   const pendingRows = await runner.execute<{ tier: string; n: number }>(sql`
@@ -47,9 +49,10 @@ export async function getCenterStock(centerId: number, tx?: Tx): Promise<CenterS
 }
 
 /** Verrou sur la ligne du centre : sérialise tout ce qui lit puis modifie son stock ou ses invitations. */
-export async function lockCenter(tx: Tx, centerId: number): Promise<{ status: string; name: string } | null> {
-  const rows = await tx.execute<{ status: string; name: string }>(sql`select status, name from dive_centers where id = ${centerId} for update`);
-  return rows[0] ?? null;
+export async function lockCenter(tx: Tx, centerId: number): Promise<{ status: string; name: string; publicId: string } | null> {
+  const rows = await tx.execute<{ status: string; name: string; public_id: string }>(sql`select status, name, public_id from dive_centers where id = ${centerId} for update`);
+  const r = rows[0];
+  return r ? { status: r.status, name: r.name, publicId: r.public_id } : null;
 }
 
 /**

@@ -3,9 +3,10 @@ import Stripe from "stripe";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "../db";
 import { newPublicId } from "../ids";
-import { appUrl } from "../config";
+import { adminEmails, appUrl } from "../config";
 import { rateLimit } from "../ratelimit";
 import { audit } from "../audit";
+import { sendAdminCenterAlert } from "../email";
 import { CENTER_CURRENCY, packTotalCents, unitPriceCents, unitsExpireAt, type PackSize } from "../center-offers";
 import type { AccessTier } from "../access-window";
 import { paymentsMode, stripe } from "./stripe-client";
@@ -137,7 +138,25 @@ export async function handleCenterCheckoutCompleted(session: Stripe.Checkout.Ses
   const intent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
   const invoice = typeof session.invoice === "string" ? session.invoice : (session.invoice?.id ?? null);
   const credited = await fulfillCenterOrder(order.id, { amountCents: session.amount_total, currency: session.currency, paymentIntentId: intent, invoiceId: invoice });
-  if (credited) await audit(null, "center.order.paid", `center-order:${order.publicId}`);
+  if (!credited) return;
+  await audit(null, "center.order.paid", `center-order:${order.publicId}`);
+  // Paiement terminé après la fermeture de l'espace centre : les unités ne peuvent plus servir ni être remboursées
+  // par le centre. L'admin rembourse à la main dans Stripe ; le webhook de remboursement ajuste alors le lot.
+  const [center] = await db
+    .select({ status: schema.diveCenters.status, name: schema.diveCenters.name, publicId: schema.diveCenters.publicId })
+    .from(schema.centerOrders)
+    .innerJoin(schema.diveCenters, eq(schema.diveCenters.id, schema.centerOrders.centerId))
+    .where(eq(schema.centerOrders.id, order.id))
+    .limit(1);
+  if (center && center.status === "closed") {
+    await audit(null, "center.order.paid-after-close", `center:${center.publicId} center-order:${order.publicId}`);
+    await sendAdminCenterAlert(
+      adminEmails(),
+      "Okay Turtle : lot payé par un centre fermé",
+      `Le centre « ${center.name} » a payé un lot après avoir fermé son espace. Rembourse ce paiement dans Stripe.`,
+      `${appUrl()}/admin/centers/${center.publicId}`,
+    ).catch(() => audit(null, "email.failed", "alerte lot payé par un centre fermé"));
+  }
 }
 
 export async function markCenterCheckoutFailed(sessionId: string): Promise<void> {

@@ -28,7 +28,7 @@ export default async function StudentsPage({
   const { m, until } = await searchParams;
   const untilDate = until && /^\d{4}-\d{2}-\d{2}$/.test(until) ? new Date(until + "T12:00:00Z") : null;
   const notice = m === "extended" && untilDate ? c.extended.replace("{date}", formatDate(untilDate, lang)) : null;
-  const warn = m === "stock" ? c.extendNoStock : m === "failed" ? c.extendFailed : null;
+  const warn = m === "stock" ? c.extendNoStock : m === "not-approved" ? c.extendNotApproved : m === "failed" ? c.extendFailed : null;
   const tiers = [
     { key: "divemaster" as const, name: t.pricing.dm, available: stock.divemaster.available },
     { key: "instructor" as const, name: t.pricing.instructor, available: stock.instructor.available },
@@ -55,7 +55,7 @@ export default async function StudentsPage({
                   <p className="font-bold break-words">{s.email}</p>
                   <p className="text-sm muted">
                     {s.offeredEndsAt
-                      ? `${c.offeredUntil.replace("{date}", formatDate(s.offeredEndsAt, lang))} · ${tierName(s.offeredTier)}`
+                      ? `${(s.offeredActive ? c.offeredUntil : c.offeredEnded).replace("{date}", formatDate(s.offeredEndsAt, lang))} · ${tierName(s.offeredTier)}`
                       : c.noOffered}
                     {" · "}{c.since.replace("{date}", formatDate(s.since, lang))}
                     {" · "}{c.unitsUsed.replace("{n}", String(s.unitsUsed))}
@@ -63,13 +63,13 @@ export default async function StudentsPage({
                   <p className="text-sm">
                     {s.sharing ? c.sharingOn : c.sharingOff}
                     {" · "}
-                    <Link className="link" href={`/${lang}/center/students/${s.userPublicId}`} aria-label={`${c.progressLink} : ${s.email}`}>
+                    <Link className="link" href={`/${lang}/center/students/${s.userPublicId}`} aria-label={`${s.sharing ? c.progressLink : c.studentInvitations}${c.sep}${s.email}`}>
                       {s.sharing ? c.progressLink : c.studentInvitations}
                     </Link>
                   </p>
                 </div>
                 {s.extendable && (
-                  <ExtendForm lang={lang} student={s.userPublicId} email={s.email} tiers={tiers} labels={{ extend: c.extend, tier: c.extendTier }} />
+                  <ExtendForm lang={lang} student={s.userPublicId} email={s.email} tiers={tiers} labels={{ extend: c.extend, tier: c.extendTier, sep: c.sep }} />
                 )}
               </li>
             ))}

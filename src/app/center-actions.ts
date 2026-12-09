@@ -102,7 +102,7 @@ export async function buyPackAction(formData: FormData): Promise<void> {
 export type InviteFormState = {
   n: number;
   values: { tier: string; level: string; locale: string; emails: string };
-  error?: "stock" | "too-many" | "empty" | "level" | "not-approved" | "generic";
+  error?: "stock" | "too-many" | "empty" | "level" | "not-approved" | "limited" | "generic";
   missing?: number;
   sent?: string[];
   failed?: string[];
@@ -152,7 +152,7 @@ export async function invitationRowAction(formData: FormData): Promise<void> {
   if (input.data.op === "cancel") m = (await cancelInvitation(centerId, user.id, input.data.id)) ? "cancelled" : "failed";
   else {
     const r = await resendInvitation(centerId, user.id, input.data.id);
-    m = r === "ok" ? "resent" : r === "stock" ? "stock" : r === "failed" ? "send-failed" : "failed";
+    m = r === "ok" ? "resent" : r === "stock" ? "stock" : r === "failed" ? "send-failed" : r === "limited" ? "limited" : "failed";
   }
   revalidatePath(`/${locale}/center`);
   redirect(`/${locale}/center/invite?m=${m}`);
@@ -170,7 +170,7 @@ export async function extendStudentAction(formData: FormData): Promise<void> {
   if (!input.success || !centerId) redirect(`/${locale}/center/students?m=failed`);
   const r = await extendStudent(centerId, user.id, input.data.student, input.data.tier);
   revalidatePath(`/${locale}/center`);
-  if (!r.ok) redirect(`/${locale}/center/students?m=${r.reason === "no-stock" ? "stock" : "failed"}`);
+  if (!r.ok) redirect(`/${locale}/center/students?m=${r.reason === "no-stock" ? "stock" : r.reason === "not-approved" ? "not-approved" : "failed"}`);
   redirect(`/${locale}/center/students?m=extended&until=${r.endsAt.toISOString().slice(0, 10)}`);
 }
 

@@ -271,7 +271,7 @@ export const centerUnitMovements = pgTable(
     id: serial("id").primaryKey(),
     centerId: integer("center_id").notNull().references(() => diveCenters.id),
     orderId: integer("order_id").references(() => centerOrders.id),
-    // credit | activation | extension | refund_requested | refund_confirmed | refund_cancelled | expiry | gift | dispute
+    // credit | activation | extension | refund_requested | refund_confirmed | refund_cancelled | expiry | gift | dispute | dispute_won | closure
     kind: text("kind").notNull(),
     invitationId: integer("invitation_id").references(() => centerInvitations.id),
     quantity: integer("quantity").notNull(), // signée : + crédit, - débit

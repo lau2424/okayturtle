@@ -14,11 +14,11 @@ import { getMyCenter } from "@/lib/dal/centers";
 export default async function AccountPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ saved?: string }> }) {
   const { lang, t } = await pageContext(params);
   const user = await requireUser(lang);
-  const [level, periods, myCenters] = await Promise.all([getLevelSummary(user.levelId), listMyAccessPeriods(user.id), listMyCenters(user.id)]);
+  const [level, periods, myCenters, profile, center] = await Promise.all([
+    getLevelSummary(user.levelId), listMyAccessPeriods(user.id), listMyCenters(user.id), getProfile(user), getMyCenter(user.id),
+  ]);
   const tierName = (k: string) => (k === "instructor" ? t.pricing.instructor : t.pricing.dm);
   const { saved } = await searchParams;
-  const profile = await getProfile(user);
-  const center = await getMyCenter(user.id);
 
   return (
     <section className="shell narrow stack-lg pt-2">
@@ -64,7 +64,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                   <input type="hidden" name="lang" value={lang} />
                   <input type="hidden" name="center" value={mc.centerPublicId} />
                   <input type="hidden" name="share" value={mc.sharing ? "off" : "on"} />
-                  <button className="btn btn-light btn-sm" type="submit" aria-label={`${mc.sharing ? t.account.shareStop : t.account.shareStart} : ${mc.name}`}>
+                  <button className="btn btn-light btn-sm" type="submit" aria-label={`${mc.sharing ? t.account.shareStop : t.account.shareStart}${t.center.sep}${mc.name}`}>
                     {mc.sharing ? t.account.shareStop : t.account.shareStart}
                   </button>
                 </form>
@@ -73,14 +73,17 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           </ul>
         </div>
       )}
-      <div className="card card-flat stack">
-        <h2 className="text-2xl">{t.account.centerTitle}</h2>
-        <p>
-          {center && center.status !== "closed"
-            ? <Link className="link" href={`/${lang}/center`}>{t.account.centerOpen} · {center.name}</Link>
-            : <Link className="link" href={`/${lang}/center`}>{t.account.centerInvite}</Link>}
-        </p>
-      </div>
+      {/* Un centre fermé ne se rouvre pas : plus de lien vers l'espace centre pour ce compte. */}
+      {center?.status !== "closed" && (
+        <div className="card card-flat stack">
+          <h2 className="text-2xl">{t.account.centerTitle}</h2>
+          <p>
+            {center
+              ? <Link className="link" href={`/${lang}/center`}>{t.account.centerOpen} · {center.name}</Link>
+              : <Link className="link" href={`/${lang}/center`}>{t.account.centerInvite}</Link>}
+          </p>
+        </div>
+      )}
       <div className="card card-sky">
         <PreferencesForm lang={lang} units={user.units} labels={{ language: t.account.language, soon: t.nav.soon, units: t.account.units, metric: t.account.metric, imperial: t.account.imperial, save: t.account.save, error: t.errors.generic }} />
       </div>

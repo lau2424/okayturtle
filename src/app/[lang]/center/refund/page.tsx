@@ -19,7 +19,8 @@ export default async function RefundPage({ params, searchParams }: { params: Pro
   const user = await requireUser(lang);
   const center = await getMyCenter(user.id);
   const centerId = await getMyCenterId(user.id);
-  if (!center || center.status !== "approved" || !centerId) redirect(`/${lang}/center`);
+  // Un centre suspendu peut encore se faire rembourser ses unités inutilisées.
+  if (!center || (center.status !== "approved" && center.status !== "suspended") || !centerId) redirect(`/${lang}/center`);
   const { order } = await searchParams;
   const p = order ? await previewRefund(centerId, order) : null;
   const tierName = (k: string) => (k === "instructor" ? t.pricing.instructor : t.pricing.dm);

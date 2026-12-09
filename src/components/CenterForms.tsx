@@ -167,7 +167,7 @@ export function ExtendForm({
 }: {
   lang: string; student: string; email: string;
   tiers: { key: "divemaster" | "instructor"; name: string; available: number }[];
-  labels: { extend: string; tier: string };
+  labels: { extend: string; tier: string; sep: string };
 }) {
   const usable = tiers.filter((t) => t.available > 0);
   if (usable.length === 0) return null;
@@ -178,11 +178,11 @@ export function ExtendForm({
       {usable.length === 1 ? (
         <input type="hidden" name="tier" value={usable[0].key} />
       ) : (
-        <select className="field w-auto py-1" name="tier" aria-label={`${labels.tier} : ${email}`} defaultValue={usable[0].key}>
+        <select className="field w-auto py-1" name="tier" aria-label={`${labels.tier}${labels.sep}${email}`} defaultValue={usable[0].key}>
           {usable.map((t) => (<option key={t.key} value={t.key}>{t.name}</option>))}
         </select>
       )}
-      <ExtendButton label={usable.length === 1 ? `${labels.extend} · ${usable[0].name}` : labels.extend} aria={`${labels.extend} : ${email}`} />
+      <ExtendButton label={usable.length === 1 ? `${labels.extend} · ${usable[0].name}` : labels.extend} aria={`${labels.extend}${labels.sep}${email}`} />
     </form>
   );
 }

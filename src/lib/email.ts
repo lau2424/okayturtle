@@ -100,6 +100,12 @@ export async function sendCenterAppliedAlert(to: string[], centerName: string, a
   });
 }
 
+/** Alerte aux administrateurs sur un lot qui demande une action à la main (par exemple payé par un centre fermé). */
+export async function sendAdminCenterAlert(to: string[], subject: string, text: string, adminUrl: string): Promise<void> {
+  if (to.length === 0) return;
+  await sendNotice(to, { subject, paragraphs: [text], cta: { label: "Ouvrir la fiche du centre", url: adminUrl } });
+}
+
 const centerDecisionCopy = {
   en: {
     approved: { subject: "Your dive center space is approved", body: "Your dive center space « {name} » is approved. You can now buy access for your students." },
@@ -212,13 +218,17 @@ ${msg.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("\n")}
 </div></div>`;
       return { from: FROM(), to: m.to, subject: msg.subject, text, html };
     });
+    // Mode permissif : une adresse refusée n'empêche pas les autres de partir.
+    // Chaque clé vient du jeton de l'invitation : un renvoi (nouveau jeton) n'est pas pris pour un doublon.
+    const options = {
+      batchValidation: "permissive" as const,
+      idempotencyKey: `${chunk[0]?.reminderUntil ? "reminders" : "invitations"}/${createHash("sha256").update(chunk.map((m) => m.key).join(",")).digest("hex")}`,
+    };
     try {
-      // Mode permissif : une adresse refusée n'empêche pas les autres de partir.
-      const { data, error } = await resend.batch.send(payload, {
-        batchValidation: "permissive",
-        // Chaque clé vient du jeton de l'invitation : un renvoi (nouveau jeton) n'est pas pris pour un doublon.
-        idempotencyKey: `${chunk[0]?.reminderUntil ? "reminders" : "invitations"}/${createHash("sha256").update(chunk.map((m) => m.key).join(",")).digest("hex")}`,
-      });
+      // Une coupure réseau ne dit pas si les e-mails sont partis : une seconde tentative avec la même clé
+      // ne les renvoie pas en double et donne la réponse.
+      const send = () => resend.batch.send(payload, options);
+      const { data, error } = await send().catch(() => send());
       if (error || !data) {
         for (const m of chunk) failed.add(m.key);
         continue;

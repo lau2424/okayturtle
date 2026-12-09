@@ -343,7 +343,6 @@
     "available": "Disponibles",
     "buy": "Acheter des accès",
     "invite": "Inviter des élèves",
-    "soon": "Bientôt",
     "closeTitle": "Fermer l'espace centre",
     "closeHint": "La fermeture est définitive. Les accès non utilisés sont perdus. Les accès déjà ouverts à tes élèves restent valables.",
     "closeConfirm": "Tape CLOSE pour confirmer",
@@ -375,7 +374,6 @@
     "nextExpiry": "première expiration le {date}",
     "purchasesTitle": "Achats et factures",
     "colDate": "Date",
-    "colPack": "Lot",
     "colUsed": "Utilisés",
     "colLeft": "Restants",
     "colExpires": "Expire le",
@@ -404,9 +402,6 @@
     "errEmpty": "Aucune adresse à inviter.",
     "errLevel": "Ce niveau ne correspond pas à l'accès choisi.",
     "invitationsTitle": "Invitations",
-    "colEmail": "E-mail",
-    "colState": "État",
-    "colSent": "Envoi",
     "noInvitation": "Aucune invitation pour l'instant.",
     "stPending": "En attente",
     "stExpired": "Expirée",
@@ -455,7 +450,6 @@
     "studentInvitations": "Invitations",
     "activatedOn": "activée le {date}",
     "sentOn": "envoyée le {date}",
-    "studentNotFound": "Cet élève n'est pas rattaché à ton centre.",
     "refundCta": "Rembourser {n} accès",
     "refundCtaAria": "Rembourser les accès inutilisés du lot du {date}",
     "refundUntil": "jusqu'au {date}",
@@ -474,7 +468,12 @@
     "settingsTitle": "Réglages du centre",
     "settingsHint": "Le nom s'affiche dans les e-mails et sur les pages de tes élèves. Il change tout de suite.",
     "settingsSave": "Enregistrer",
-    "settingsSaved": "Réglages enregistrés."
+    "settingsSaved": "Réglages enregistrés.",
+    "inviteNotApproved": "Ton espace centre doit être validé pour inviter des élèves.",
+    "extendNotApproved": "Ton espace centre doit être validé pour prolonger un élève.",
+    "sep": " : ",
+    "offeredEnded": "Accès offert terminé le {date}",
+    "activeStudents": "Élèves avec un accès offert en cours : {n}"
   },
   "invite": {
     "title": "{center} t'offre 30 jours",
@@ -502,6 +501,8 @@
     "login": "Me connecter",
     "unavailable": "Ce centre ne peut pas offrir d'accès pour l'instant. Contacte-le.",
     "noStock": "Ce centre n'a plus d'accès disponible. Contacte-le.",
-    "done": "Accès ajouté : {tier} pendant 30 jours, offert par {center}."
+    "done": "Accès ajouté : {tier} pendant 30 jours, offert par {center}.",
+    "idLoginTitle": "Connecte-toi pour continuer",
+    "idLogin": "Connecte-toi avec l'adresse qui a reçu l'invitation, puis rouvre le lien de l'e-mail."
   }
 }

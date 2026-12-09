@@ -44,17 +44,17 @@ export async function computeCenterIndicators() {
     one<{ total: number; approved: number; buyers: number }>(sql`
       select count(*)::int as total,
              count(*) filter (where status = 'approved')::int as approved,
-             count(*) filter (where exists (select 1 from center_orders o where o.center_id = c.id and o.status in ('paid', 'disputed') and o.amount_cents > 0))::int as buyers
+             count(*) filter (where exists (select 1 from center_orders o where o.center_id = c.id and o.status = 'paid' and o.amount_cents > o.amount_refunded_cents))::int as buyers
       from dive_centers c
     `),
     db.execute<{ country: string; total: number; approved: number; buyers: number }>(sql`
       select country, count(*)::int as total, count(*) filter (where status = 'approved')::int as approved,
-             count(*) filter (where exists (select 1 from center_orders o where o.center_id = c.id and o.status in ('paid', 'disputed') and o.amount_cents > 0))::int as buyers
+             count(*) filter (where exists (select 1 from center_orders o where o.center_id = c.id and o.status = 'paid' and o.amount_cents > o.amount_refunded_cents))::int as buyers
       from dive_centers c group by country order by total desc, country limit 50
     `),
     db.execute<{ tier: string; pack_size: number; n: number; revenue: number }>(sql`
       select tier, pack_size, count(*)::int as n, coalesce(sum(amount_cents - amount_refunded_cents), 0)::int as revenue
-      from center_orders where status in ('paid', 'disputed') and amount_cents > 0
+      from center_orders where status = 'paid' and amount_cents > 0
       group by tier, pack_size order by tier, pack_size
     `),
     one<{ sent: number; activated: number }>(sql`
@@ -71,7 +71,7 @@ export async function computeCenterIndicators() {
     `),
     one<{ one: number; two: number }>(sql`
       select count(*) filter (where n >= 1)::int as one, count(*) filter (where n >= 2)::int as two from (
-        select center_id, count(*) as n from center_orders where status in ('paid', 'disputed') and amount_cents > 0 group by center_id
+        select center_id, count(*) as n from center_orders where status = 'paid' and amount_cents > amount_refunded_cents group by center_id
       ) x
     `),
     one<{ students: number; sharing: number }>(sql`

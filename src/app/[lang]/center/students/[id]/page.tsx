@@ -37,7 +37,9 @@ export default async function StudentProgressPage({ params }: { params: Promise<
       <div className="stack max-w-2xl">
         <h1 className="break-words">{p.email}</h1>
         <p className="muted">
-          {p.offeredEndsAt ? `${c.offeredUntil.replace("{date}", formatDate(p.offeredEndsAt, lang))} · ${tierName(p.offeredTier)}` : c.noOffered}
+          {p.offeredEndsAt
+            ? `${(p.offeredActive ? c.offeredUntil : c.offeredEnded).replace("{date}", formatDate(p.offeredEndsAt, lang))} · ${tierName(p.offeredTier)}`
+            : c.noOffered}
           {" · "}{c.since.replace("{date}", formatDate(p.since, lang))}
         </p>
       </div>

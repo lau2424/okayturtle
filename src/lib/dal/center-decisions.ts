@@ -58,10 +58,16 @@ export async function applyCenterDecision(actorUserId: number, centerPublicId: s
   return true;
 }
 
-/** Bloquer le compte d'un gérant suspend son centre (règle 41). Appelé par setUserBlocked. */
+/**
+ * Bloquer le compte d'un gérant suspend son centre validé (règle 41). Appelé par setUserBlocked.
+ * Un centre en attente reste en attente : le suspendre permettrait ensuite de le « réactiver », donc de le valider
+ * sans examen. La validation, elle, est refusée tant que le compte est bloqué.
+ */
 export async function suspendCentersOfBlockedUser(userId: number): Promise<void> {
-  await db
+  const suspended = await db
     .update(schema.diveCenters)
     .set({ status: "suspended", reviewNote: "Compte du gérant bloqué", reviewedAt: new Date() })
-    .where(and(eq(schema.diveCenters.managerUserId, userId), inArray(schema.diveCenters.status, ["pending", "approved"])));
+    .where(and(eq(schema.diveCenters.managerUserId, userId), eq(schema.diveCenters.status, "approved")))
+    .returning({ publicId: schema.diveCenters.publicId });
+  for (const c of suspended) await audit(null, "center.suspend", `center:${c.publicId} gérant bloqué`);
 }

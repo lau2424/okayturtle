@@ -24,9 +24,35 @@ export function refundableUnits(lot: Pick<LotRow, "status" | "paidAt" | "expires
   return Math.max(0, lot.packSize - lot.unitsUsed - lot.unitsRefunding - lot.unitsRefunded);
 }
 
-/** Montant remboursé pour n unités : la part du montant payé, taxe comprise (règle 34). */
-export function refundAmountCents(lot: Pick<LotRow, "amountCents" | "packSize">, units: number): number {
-  return Math.round(((lot.amountCents ?? 0) * units) / lot.packSize);
+/**
+ * Montant remboursé pour n unités : la part du montant payé, taxe comprise (règle 34). Plafonné à ce qui n'a pas
+ * déjà été remboursé ou demandé : un geste fait à la main dans Stripe ne rend pas la demande impossible.
+ */
+export function refundAmountCents(lot: Pick<LotRow, "amountCents" | "packSize"> & Partial<Pick<LotRow, "amountRefundedCents" | "unitsRefunding">>, units: number): number {
+  const paid = lot.amountCents ?? 0;
+  const share = (n: number) => Math.round((paid * n) / lot.packSize);
+  const left = paid - (lot.amountRefundedCents ?? 0) - share(lot.unitsRefunding ?? 0);
+  return Math.max(0, Math.min(share(units), left));
+}
+
+/**
+ * Unités correspondant à un montant remboursé cumulé. Arrondi à l'unité inférieure, avec une petite marge pour
+ * les arrondis au centime de nos propres remboursements : un geste commercial partiel ne retire pas une unité entière.
+ */
+export function unitsForRefundedAmount(lot: Pick<LotRow, "amountCents" | "packSize">, cumulativeCents: number): number {
+  if (!lot.amountCents) return 0;
+  // Demi-centime de marge : nos propres montants sont arrondis au centime (refundAmountCents).
+  return Math.floor(((cumulativeCents + 0.5) * lot.packSize) / lot.amountCents);
+}
+
+/**
+ * Vrai si les unités restantes du lot sont déjà sorties du journal : lot contesté, expiration ou fermeture du centre inscrite.
+ * Un changement de compteurs sur un tel lot ne doit plus rien inscrire au journal, sinon il compterait deux fois.
+ */
+async function leftAlreadyWrittenOff(tx: Tx, lot: Pick<LotRow, "id" | "status">): Promise<boolean> {
+  if (lot.status !== "paid") return true;
+  const [row] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from center_unit_movements where order_id = ${lot.id} and kind in ('expiry', 'closure')`);
+  return Number(row?.n ?? 0) > 0;
 }
 
 async function centerLot(centerId: number, orderPublicId: string, tx?: Tx): Promise<LotRow | null> {
@@ -77,6 +103,8 @@ async function notifyCancelled(centerId: number, reason: "expiry" | "refund" | "
   await sendInvitationsCancelledEmail(m.email, m.locale, m.name, reason, emails, m.url).catch(() => audit(null, "email.failed", "invitations annulées"));
 }
 
+class NothingToRefund extends Error {}
+
 export type RefundResult = { ok: true; units: number; cancelled: number } | { ok: false; reason: "not-found" | "not-approved" | "failed" };
 
 /**
@@ -88,7 +116,8 @@ export type RefundResult = { ok: true; units: number; cancelled: number } | { ok
 export async function requestRefund(centerId: number, actorUserId: number, orderPublicId: string): Promise<RefundResult> {
   const prepared = await db.transaction(async (tx) => {
     const center = await lockCenter(tx, centerId);
-    if (!center || center.status !== "approved") return { error: "not-approved" as const };
+    // Un centre suspendu garde le droit de se faire rembourser ses unités inutilisées ; un centre fermé, non.
+    if (!center || (center.status !== "approved" && center.status !== "suspended")) return { error: "not-approved" as const };
     const lot = await centerLot(centerId, orderPublicId, tx);
     if (!lot) return { error: "not-found" as const };
     const units = refundableUnits(lot);
@@ -98,30 +127,52 @@ export async function requestRefund(centerId: number, actorUserId: number, order
       .insert(schema.centerUnitMovements)
       .values({ centerId, orderId: lot.id, kind: "refund_requested", quantity: -units, actorUserId })
       .returning({ id: schema.centerUnitMovements.id });
-    return { error: null, lot, units, amount: refundAmountCents(lot, units), moveId: move.id };
+    const amount = refundAmountCents(lot, units);
+    if (amount <= 0) throw new NothingToRefund();
+    return { error: null, lot, units, amount, moveId: move.id };
+  }).catch((e) => {
+    if (e instanceof NothingToRefund) return { error: "not-found" as const };
+    throw e;
   });
   if (prepared.error !== null) return { ok: false, reason: prepared.error };
   const { lot, units, amount, moveId } = prepared;
   await audit(actorUserId, "center.refund.requested", `center-order:${orderPublicId} units:${units}`);
 
   const mode = paymentsMode();
-  let accepted = false;
+  let outcome: "accepted" | "refused" | "unknown" = "refused";
   if (mode === "stripe" && lot.stripePaymentIntentId) {
-    try {
-      await stripe()!.refunds.create(
-        { payment_intent: lot.stripePaymentIntentId, amount, metadata: { kind: "center_order", order: lot.publicId, units: String(units) } },
-        // Une clé par demande : un double envoi du formulaire ne rembourse pas deux fois.
+    const create = () =>
+      stripe()!.refunds.create(
+        { payment_intent: lot.stripePaymentIntentId!, amount, metadata: { kind: "center_order", order: lot.publicId, units: String(units) } },
+        // Une clé par demande : un double envoi ou une nouvelle tentative ne rembourse pas deux fois.
         { idempotencyKey: `refund/center/${lot.publicId}/${moveId}` },
       );
-      accepted = true;
-    } catch {
-      accepted = false;
+    // Une coupure réseau ou une erreur du serveur Stripe ne dit pas si le remboursement a eu lieu :
+    // une nouvelle tentative avec la même clé le dit. Seul un refus explicite rend les unités au stock.
+    const ambiguous = (e: unknown) => {
+      const type = (e as { type?: string })?.type;
+      return type === "StripeConnectionError" || type === "StripeAPIError" || type === "StripeRateLimitError";
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await create();
+        outcome = "accepted";
+        break;
+      } catch (e) {
+        outcome = ambiguous(e) ? "unknown" : "refused";
+        if (outcome === "refused") break;
+      }
     }
   } else if (mode === "fake" && !lot.stripePaymentIntentId) {
     // Développement uniquement : pas de Stripe, la confirmation est immédiate, comme si le webhook était arrivé.
     await applyLotRefundTotal(lot.id, lot.amountRefundedCents + amount);
-    accepted = true;
+    outcome = "accepted";
   }
+  if (outcome === "unknown") {
+    // Les unités restent « en cours de remboursement » : le webhook confirmera, ou l'admin tranchera.
+    await audit(null, "center.refund.unknown", `center-order:${lot.publicId} units:${units}`);
+  }
+  const accepted = outcome !== "refused";
   if (!accepted) {
     await cancelRefund(centerId, lot.id, units);
     const m = await managerOf(centerId);
@@ -136,18 +187,23 @@ export async function requestRefund(centerId: number, actorUserId: number, order
   return { ok: true, units, cancelled: cancelled.length };
 }
 
-/** Remboursement refusé : les unités en cours reviennent au stock. */
+/**
+ * Remboursement refusé : les unités en cours reviennent au stock. Seulement celles qui sont encore en cours :
+ * si le webhook a déjà confirmé le remboursement entre-temps, il n'y a rien à rendre.
+ */
 async function cancelRefund(centerId: number, lotId: number, units: number): Promise<void> {
-  await db.transaction(async (tx) => {
+  const returned = await db.transaction(async (tx) => {
     await lockCenter(tx, centerId);
-    const [lot] = await tx
-      .update(schema.centerOrders)
-      .set({ unitsRefunding: sql`greatest(${schema.centerOrders.unitsRefunding} - ${units}, 0)` })
-      .where(eq(schema.centerOrders.id, lotId))
-      .returning({ id: schema.centerOrders.id });
-    if (lot) await tx.insert(schema.centerUnitMovements).values({ centerId, orderId: lotId, kind: "refund_cancelled", quantity: units });
+    const [lot] = await tx.select().from(schema.centerOrders).where(eq(schema.centerOrders.id, lotId)).for("update").limit(1);
+    if (!lot) return 0;
+    const back = Math.min(units, lot.unitsRefunding);
+    if (back === 0) return 0;
+    await tx.update(schema.centerOrders).set({ unitsRefunding: lot.unitsRefunding - back }).where(eq(schema.centerOrders.id, lotId));
+    const written = await leftAlreadyWrittenOff(tx, lot);
+    await tx.insert(schema.centerUnitMovements).values({ centerId, orderId: lotId, kind: "refund_cancelled", quantity: written ? 0 : back });
+    return back;
   });
-  await audit(null, "center.refund.failed", `center-order-id:${lotId} units:${units}`);
+  await audit(null, "center.refund.failed", `center-order-id:${lotId} units:${returned}`);
 }
 
 /**
@@ -162,7 +218,7 @@ export async function applyLotRefundTotal(lotId: number, cumulativeCents: number
     await lockCenter(tx, head.centerId);
     const [lot] = await tx.select().from(schema.centerOrders).where(eq(schema.centerOrders.id, lotId)).for("update").limit(1);
     if (!lot || !lot.amountCents || cumulativeCents <= lot.amountRefundedCents) return null;
-    const target = Math.min(lot.packSize - lot.unitsUsed, Math.round((cumulativeCents * lot.packSize) / lot.amountCents));
+    const target = Math.min(lot.packSize - lot.unitsUsed, unitsForRefundedAmount(lot, cumulativeCents));
     const delta = Math.max(0, target - lot.unitsRefunded);
     const fromRefunding = Math.min(delta, lot.unitsRefunding);
     const left = lot.packSize - lot.unitsUsed - lot.unitsRefunding - lot.unitsRefunded;
@@ -175,11 +231,13 @@ export async function applyLotRefundTotal(lotId: number, cumulativeCents: number
         unitsRefunded: lot.unitsRefunded + fromRefunding + fromStock,
       })
       .where(eq(schema.centerOrders.id, lot.id));
+    const writtenOff = await leftAlreadyWrittenOff(tx, lot);
     if (fromRefunding + fromStock > 0) {
-      // Quantité : seules les unités qui sortent du stock maintenant. Celles en cours de remboursement en sont déjà sorties.
-      await tx.insert(schema.centerUnitMovements).values({ centerId: lot.centerId, orderId: lot.id, kind: "refund_confirmed", quantity: -fromStock });
+      // Quantité : seules les unités qui sortent du stock maintenant. Celles en cours de remboursement en sont déjà sorties,
+      // et celles d'un lot expiré ou contesté aussi.
+      await tx.insert(schema.centerUnitMovements).values({ centerId: lot.centerId, orderId: lot.id, kind: "refund_confirmed", quantity: writtenOff ? 0 : -fromStock });
     }
-    const cancelled = fromStock > 0 ? await cancelExcessInvitations(tx, lot.centerId, lot.tier as AccessTier) : [];
+    const cancelled = fromStock > 0 && !writtenOff ? await cancelExcessInvitations(tx, lot.centerId, lot.tier as AccessTier) : [];
     return { centerId: lot.centerId, publicId: lot.publicId, units: fromRefunding + fromStock, cancelled };
   });
   if (!result) return;
@@ -203,7 +261,9 @@ export async function applyLotDispute(lotId: number): Promise<void> {
       .returning();
     if (!lot) return null;
     const left = lot.packSize - lot.unitsUsed - lot.unitsRefunding - lot.unitsRefunded;
-    if (left > 0) await tx.insert(schema.centerUnitMovements).values({ centerId: lot.centerId, orderId: lot.id, kind: "dispute", quantity: -left });
+    // Un lot dont l'expiration est déjà inscrite n'a plus rien à retirer du journal.
+    const expired = await leftAlreadyWrittenOff(tx, { id: lot.id, status: "paid" });
+    if (left > 0 && !expired) await tx.insert(schema.centerUnitMovements).values({ centerId: lot.centerId, orderId: lot.id, kind: "dispute", quantity: -left });
     const cancelled = await cancelExcessInvitations(tx, lot.centerId, lot.tier as AccessTier);
     const suspended = await tx
       .update(schema.diveCenters)
@@ -230,4 +290,52 @@ export async function applyLotDispute(lotId: number): Promise<void> {
 export async function lotByPaymentIntent(intentId: string): Promise<number | null> {
   const [row] = await db.select({ id: schema.centerOrders.id }).from(schema.centerOrders).where(eq(schema.centerOrders.stripePaymentIntentId, intentId)).limit(1);
   return row?.id ?? null;
+}
+
+/**
+ * Remboursement annoncé puis échoué chez Stripe (événement `charge.refund.updated` ou `refund.failed`, état « failed ») :
+ * le montant revient, et les unités correspondantes reviennent au stock du lot.
+ */
+export async function applyLotRefundFailed(lotId: number, failedCents: number): Promise<void> {
+  const result = await db.transaction(async (tx) => {
+    const [head] = await tx.select({ centerId: schema.centerOrders.centerId }).from(schema.centerOrders).where(eq(schema.centerOrders.id, lotId)).limit(1);
+    if (!head) return null;
+    await lockCenter(tx, head.centerId);
+    const [lot] = await tx.select().from(schema.centerOrders).where(eq(schema.centerOrders.id, lotId)).for("update").limit(1);
+    if (!lot || failedCents <= 0 || lot.amountRefundedCents <= 0) return null;
+    const cumulative = Math.max(0, lot.amountRefundedCents - failedCents);
+    const back = Math.max(0, lot.unitsRefunded - unitsForRefundedAmount(lot, cumulative));
+    await tx.update(schema.centerOrders).set({ amountRefundedCents: cumulative, unitsRefunded: lot.unitsRefunded - back }).where(eq(schema.centerOrders.id, lot.id));
+    if (back > 0) {
+      const written = await leftAlreadyWrittenOff(tx, lot);
+      await tx.insert(schema.centerUnitMovements).values({ centerId: lot.centerId, orderId: lot.id, kind: "refund_cancelled", quantity: written ? 0 : back });
+    }
+    return { publicId: lot.publicId, back };
+  });
+  if (result) await audit(null, "center.refund.failed", `center-order:${result.publicId} units:${result.back}`);
+}
+
+/**
+ * Contestation close en faveur du vendeur, ou décision de l'admin : le lot redevient payé et ses unités restantes
+ * reviennent au stock. Le centre reste suspendu : sa réactivation est une décision distincte de l'admin (règle 39).
+ */
+export async function restoreDisputedLot(lotId: number, actorUserId: number | null): Promise<boolean> {
+  const result = await db.transaction(async (tx) => {
+    const [head] = await tx.select({ centerId: schema.centerOrders.centerId }).from(schema.centerOrders).where(eq(schema.centerOrders.id, lotId)).limit(1);
+    if (!head) return null;
+    await lockCenter(tx, head.centerId);
+    const [lot] = await tx
+      .update(schema.centerOrders)
+      .set({ status: "paid" })
+      .where(and(eq(schema.centerOrders.id, lotId), eq(schema.centerOrders.status, "disputed")))
+      .returning();
+    if (!lot) return null;
+    const left = lot.packSize - lot.unitsUsed - lot.unitsRefunding - lot.unitsRefunded;
+    const expired = await leftAlreadyWrittenOff(tx, lot);
+    if (left > 0 && !expired) await tx.insert(schema.centerUnitMovements).values({ centerId: lot.centerId, orderId: lot.id, kind: "dispute_won", quantity: left, actorUserId });
+    return lot.publicId;
+  });
+  if (!result) return false;
+  await audit(actorUserId, "center.order.restored", `center-order:${result}`);
+  return true;
 }

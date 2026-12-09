@@ -9,7 +9,7 @@ import { requireAdmin } from "@/lib/dal/auth";
 import {
   applyReportProposal, grantAccess, resolveReport, saveFormat, saveQuestionMeta, saveQuestionText, setCorrectChoice, setQuestionStatus, setUserBlocked,
 } from "@/lib/dal/admin";
-import { MAX_GIFT_UNITS, decideCenter, giftUnits } from "@/lib/dal/admin-centers";
+import { MAX_GIFT_UNITS, decideCenter, giftUnits, restoreLot } from "@/lib/dal/admin-centers";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{16,32}$/);
 
@@ -169,4 +169,12 @@ export async function giftUnitsAction(formData: FormData) {
   const ok = input.success && (await giftUnits(input.data.center, input.data.tier, input.data.quantity, input.data.reason));
   const center = input.success ? input.data.center : "";
   redirect(center ? `/admin/centers/${center}?m=${ok ? "gift-ok" : "gift-failed"}` : "/admin/centers");
+}
+
+/** Lot contesté rétabli (contestation gagnée) : ses unités restantes reviennent au stock. */
+export async function restoreLotAction(formData: FormData) {
+  await requireAdmin();
+  const input = z.object({ center: id, lot: id }).safeParse({ center: formData.get("center"), lot: formData.get("lot") });
+  const ok = input.success && (await restoreLot(input.data.lot));
+  redirect(input.success ? `/admin/centers/${input.data.center}?m=${ok ? "restore-ok" : "restore-failed"}` : "/admin/centers");
 }

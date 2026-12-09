@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { newPublicId } from "../ids";
 import { adminEmails, appUrl } from "../config";
@@ -8,6 +8,7 @@ import { rateLimit } from "../ratelimit";
 import { audit } from "../audit";
 import { sendCenterAppliedAlert } from "../email";
 import type { CurrentUser } from "./auth";
+import { lockCenter } from "./center-stock";
 
 // Espace centre de plongée (docs/21-offre-centres.md). Rattaché au compte ordinaire du gérant.
 
@@ -110,15 +111,30 @@ export async function applyForCenter(user: CurrentUser, input: CenterInput): Pro
   return "ok";
 }
 
-/** Fermeture de l'espace centre par son gérant. Définitive. */
+/**
+ * Fermeture de l'espace centre par son gérant. Définitive (règle 43) : sous verrou du centre, les invitations
+ * en attente sont annulées et les unités restantes de chaque lot sont inscrites au journal comme perdues.
+ */
 export async function closeMyCenter(user: CurrentUser): Promise<boolean> {
-  const closed = await db
-    .update(schema.diveCenters)
-    .set({ status: "closed" })
-    .where(and(eq(schema.diveCenters.managerUserId, user.id), ne(schema.diveCenters.status, "closed")))
-    .returning({ publicId: schema.diveCenters.publicId });
-  if (closed.length === 0) return false;
-  await audit(user.id, "center.closed", `center:${closed[0].publicId}`);
+  const closed = await db.transaction(async (tx) => {
+    const [center] = await tx.select({ id: schema.diveCenters.id }).from(schema.diveCenters).where(eq(schema.diveCenters.managerUserId, user.id)).limit(1);
+    if (!center) return null;
+    const locked = await lockCenter(tx, center.id);
+    if (!locked || locked.status === "closed") return null;
+    await tx.update(schema.diveCenters).set({ status: "closed" }).where(eq(schema.diveCenters.id, center.id));
+    await tx.execute(sql`update center_invitations set status = 'cancelled' where center_id = ${center.id} and status in ('pending', 'failed')`);
+    // Unités restantes des lots encore utilisables : perdues. Un lot déjà expiré a déjà son mouvement d'expiration.
+    await tx.execute(sql`
+      insert into center_unit_movements (center_id, order_id, kind, quantity, actor_user_id)
+      select center_id, id, 'closure', -(pack_size - units_used - units_refunding - units_refunded), ${user.id}
+      from center_orders
+      where center_id = ${center.id} and status = 'paid' and expires_at > now()
+        and pack_size - units_used - units_refunding - units_refunded > 0
+    `);
+    return locked.publicId;
+  });
+  if (!closed) return false;
+  await audit(user.id, "center.closed", `center:${closed}`);
   return true;
 }
 

@@ -343,7 +343,6 @@
     "available": "Available",
     "buy": "Buy access",
     "invite": "Invite students",
-    "soon": "Coming soon",
     "closeTitle": "Close the center space",
     "closeHint": "Closing is final. Unused access passes are lost. Access already given to your students stays open.",
     "closeConfirm": "Type CLOSE to confirm",
@@ -375,7 +374,6 @@
     "nextExpiry": "first expiry {date}",
     "purchasesTitle": "Purchases and invoices",
     "colDate": "Date",
-    "colPack": "Pack",
     "colUsed": "Used",
     "colLeft": "Left",
     "colExpires": "Expires",
@@ -404,9 +402,6 @@
     "errEmpty": "No address to invite.",
     "errLevel": "This level does not match the chosen access.",
     "invitationsTitle": "Invitations",
-    "colEmail": "Email",
-    "colState": "Status",
-    "colSent": "Sent",
     "noInvitation": "No invitation yet.",
     "stPending": "Pending",
     "stExpired": "Expired",
@@ -455,7 +450,6 @@
     "studentInvitations": "Invitations",
     "activatedOn": "activated on {date}",
     "sentOn": "sent on {date}",
-    "studentNotFound": "This student is not linked to your center.",
     "refundCta": "Refund {n} access",
     "refundCtaAria": "Refund the unused access of the pack bought on {date}",
     "refundUntil": "until {date}",
@@ -474,7 +468,12 @@
     "settingsTitle": "Center settings",
     "settingsHint": "The name shows in emails and on your students' pages. It changes right away.",
     "settingsSave": "Save",
-    "settingsSaved": "Settings saved."
+    "settingsSaved": "Settings saved.",
+    "inviteNotApproved": "Your center space must be approved before you can invite students.",
+    "extendNotApproved": "Your center space must be approved before you can extend a student.",
+    "sep": ": ",
+    "offeredEnded": "Offered access ended on {date}",
+    "activeStudents": "Students with offered access running: {n}"
   },
   "invite": {
     "title": "{center} gives you 30 days",
@@ -502,6 +501,8 @@
     "login": "Log in",
     "unavailable": "This dive center cannot give access right now. Contact them.",
     "noStock": "This dive center has no access left. Contact them.",
-    "done": "Access added: {tier} for 30 days, offered by {center}."
+    "done": "Access added: {tier} for 30 days, offered by {center}.",
+    "idLoginTitle": "Log in to continue",
+    "idLogin": "Log in with the address that received the invitation, then open the link in the email again."
   }
 }

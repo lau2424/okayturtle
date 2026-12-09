@@ -7,13 +7,18 @@ import { audit } from "../audit";
 import { sendInvitationEmails, type InvitationEmail } from "../email";
 import type { AccessTier } from "../access-window";
 import type { ParsedInviteList } from "../invite-list";
-import { getCenterStock, lockCenter, takeUnit } from "./center-stock";
+import { cancelExcessInvitations, getCenterStock, lockCenter, takeUnit } from "./center-stock";
+import { rateLimit } from "../ratelimit";
 import { openEntitlement } from "./entitlements";
 
 // Invitations des centres et activation par l'élève (étape 3 de docs/21, règles 7 à 26).
 // Aucune fonction de ce fichier ne lit la session : les actions passent l'identité du compte connecté.
 
 export const INVITATION_DAYS = 14;
+/** Envois et renvois par centre et par heure (Sécurité, docs/21) : le site ne sert pas de relais d'e-mails. */
+export const MAX_INVITE_ACTIONS_PER_HOUR = 30;
+/** Renvois d'une même invitation par jour. */
+export const MAX_RESENDS_PER_DAY = 3;
 const DAY_MS = 86_400_000;
 
 const TIER_LABEL: Record<string, Record<AccessTier, string>> = {
@@ -30,11 +35,12 @@ export function invitationUrl(locale: string, token: string): string {
 async function resolveLevel(levelPublicId: string | null, tier: AccessTier): Promise<number | null | "invalid"> {
   if (!levelPublicId) return null;
   const [level] = await db
-    .select({ id: schema.levels.id, tier: schema.levels.tier, active: schema.levels.active })
+    .select({ id: schema.levels.id, tier: schema.levels.tier, active: schema.levels.active, fedActive: schema.federations.active })
     .from(schema.levels)
+    .innerJoin(schema.federations, eq(schema.federations.id, schema.levels.federationId))
     .where(eq(schema.levels.publicId, levelPublicId))
     .limit(1);
-  if (!level || !level.active) return "invalid";
+  if (!level || !level.active || !level.fedActive) return "invalid";
   if (tier === "divemaster" && level.tier !== "divemaster") return "invalid";
   return level.id;
 }
@@ -54,7 +60,7 @@ async function deliver(rows: { id: number; key: string; email: InvitationEmail }
 
 export type SendResult =
   | { ok: true; sent: string[]; failed: string[]; rejected: { email: string; reason: string }[] }
-  | { ok: false; reason: "not-approved" | "level" | "too-many" | "empty" | "stock"; missing?: number; rejected?: { email: string; reason: string }[] };
+  | { ok: false; reason: "not-approved" | "level" | "too-many" | "empty" | "stock" | "limited"; missing?: number; rejected?: { email: string; reason: string }[] };
 
 /**
  * Envoi d'invitations (règles 7 à 10). Le contrôle du disponible et la création des invitations se font
@@ -67,12 +73,13 @@ export async function sendInvitations(
   input: { tier: AccessTier; levelPublicId: string | null; locale: string; list: ParsedInviteList },
 ): Promise<SendResult> {
   if (input.list.tooMany) return { ok: false, reason: "too-many" };
+  if (!(await rateLimit(`center:invite:${centerId}`, MAX_INVITE_ACTIONS_PER_HOUR, 3600))) return { ok: false, reason: "limited" };
   const levelId = await resolveLevel(input.levelPublicId, input.tier);
   if (levelId === "invalid") return { ok: false, reason: "level" };
   const rejected: { email: string; reason: string }[] = [...input.list.rejected];
 
   type Row = { id: number; key: string; email: InvitationEmail };
-  type Prepared = { error: "not-approved" | "empty" } | { error: "stock"; missing: number } | { error: null; rows: Row[] };
+  type Prepared = { error: "not-approved" | "empty" } | { error: "stock"; missing: number } | { error: null; rows: Row[]; centerPublicId: string };
   const prepared = await db.transaction(async (tx): Promise<Prepared> => {
     const center = await lockCenter(tx, centerId);
     if (!center || center.status !== "approved") return { error: "not-approved" };
@@ -123,7 +130,7 @@ export async function sendInvitations(
         email: { to: v.email, locale: input.locale, centerName: center.name, tierLabel: tierLabel(input.locale, input.tier), url: invitationUrl(input.locale, token), key },
       });
     }
-    return { error: null, rows };
+    return { error: null, rows, centerPublicId: center.publicId };
   });
 
   if (prepared.error !== null) {
@@ -132,7 +139,7 @@ export async function sendInvitations(
   }
   // Les e-mails partent après la transaction : on ne garde pas le verrou du centre pendant un appel réseau.
   const failedIds = await deliver(prepared.rows);
-  await audit(actorUserId, "center.invite", `center-id:${centerId} n=${prepared.rows.length}`);
+  await audit(actorUserId, "center.invite", `center:${prepared.centerPublicId} n=${prepared.rows.length}`);
   return {
     ok: true,
     sent: prepared.rows.filter((r) => !failedIds.has(r.id)).map((r) => r.email.to),
@@ -145,7 +152,9 @@ export async function sendInvitations(
  * Renvoi (règle 12) : nouveau jeton, l'ancien ne vaut plus, 14 jours de plus.
  * Une invitation expirée ou en échec ne comptait plus dans le disponible : il faut alors une place libre.
  */
-export async function resendInvitation(centerId: number, actorUserId: number, invitationPublicId: string): Promise<"ok" | "not-found" | "stock" | "failed"> {
+export async function resendInvitation(centerId: number, actorUserId: number, invitationPublicId: string): Promise<"ok" | "not-found" | "stock" | "failed" | "limited"> {
+  if (!(await rateLimit(`center:invite:${centerId}`, MAX_INVITE_ACTIONS_PER_HOUR, 3600))) return "limited";
+  if (!(await rateLimit(`center:resend:${invitationPublicId}`, MAX_RESENDS_PER_DAY, 86_400))) return "limited";
   const prepared = await db.transaction(async (tx) => {
     const center = await lockCenter(tx, centerId);
     if (!center || center.status !== "approved") return null;
@@ -155,6 +164,21 @@ export async function resendInvitation(centerId: number, actorUserId: number, in
       .where(and(eq(schema.centerInvitations.publicId, invitationPublicId), eq(schema.centerInvitations.centerId, centerId)))
       .limit(1);
     if (!inv || (inv.status !== "pending" && inv.status !== "failed")) return null;
+    // Une seule invitation en attente par adresse et par centre (règle 7) : sinon l'élève activerait deux unités.
+    const [other] = await tx
+      .select({ id: schema.centerInvitations.id })
+      .from(schema.centerInvitations)
+      .where(
+        and(
+          eq(schema.centerInvitations.centerId, centerId),
+          eq(schema.centerInvitations.emailCanonical, inv.emailCanonical),
+          eq(schema.centerInvitations.status, "pending"),
+          sql`${schema.centerInvitations.expiresAt} > now()`,
+          sql`${schema.centerInvitations.id} <> ${inv.id}`,
+        ),
+      )
+      .limit(1);
+    if (other) return null;
     const counted = inv.status === "pending" && inv.expiresAt.getTime() > Date.now();
     if (!counted) {
       const stock = await getCenterStock(centerId, tx);
@@ -180,19 +204,26 @@ export async function resendInvitation(centerId: number, actorUserId: number, in
   return failed.size > 0 ? "failed" : "ok";
 }
 
-/** Annulation (règle 13) : le jeton ne vaut plus, la place revient dans le disponible. */
+/**
+ * Annulation (règle 13) : le jeton ne vaut plus, la place revient dans le disponible.
+ * Comme les autres gestes du centre, seulement pour un centre validé (règle 40).
+ */
 export async function cancelInvitation(centerId: number, actorUserId: number, invitationPublicId: string): Promise<boolean> {
-  const rows = await db
-    .update(schema.centerInvitations)
-    .set({ status: "cancelled" })
-    .where(
-      and(
-        eq(schema.centerInvitations.publicId, invitationPublicId),
-        eq(schema.centerInvitations.centerId, centerId),
-        inArray(schema.centerInvitations.status, ["pending", "failed"]),
-      ),
-    )
-    .returning({ id: schema.centerInvitations.id });
+  const rows = await db.transaction(async (tx) => {
+    const center = await lockCenter(tx, centerId);
+    if (!center || center.status !== "approved") return [];
+    return tx
+      .update(schema.centerInvitations)
+      .set({ status: "cancelled" })
+      .where(
+        and(
+          eq(schema.centerInvitations.publicId, invitationPublicId),
+          eq(schema.centerInvitations.centerId, centerId),
+          inArray(schema.centerInvitations.status, ["pending", "failed"]),
+        ),
+      )
+      .returning({ id: schema.centerInvitations.id });
+  });
   if (rows.length === 0) return false;
   await audit(actorUserId, "center.invite.cancelled", `center-invitation:${invitationPublicId}`);
   return true;
@@ -312,12 +343,28 @@ export async function activateInvitation(
     if (!found) return { ok: false, reason: "invalid" } as const;
     const center = await lockCenter(tx, found.centerId);
     if (!center || center.status !== "approved") return { ok: false, reason: "invalid" } as const;
+    // Un lot expiré ou remboursé depuis le dernier passage de la tâche : les invitations en trop sont annulées
+    // d'abord, les plus récentes, comme le ferait la tâche (règle 4). Celle-ci peut en faire partie.
+    for (const t of ["divemaster", "instructor"] as const) await cancelExcessInvitations(tx, found.centerId, t);
     const [inv] = await tx.select().from(schema.centerInvitations).where(where).for("update").limit(1);
     if (!inv || inv.status !== "pending" || inv.expiresAt.getTime() <= Date.now()) return { ok: false, reason: "invalid" } as const;
     if (adminEmails().includes(inv.email)) return { ok: false, reason: "refused" } as const;
 
     const [existing] = await tx.select().from(schema.users).where(eq(schema.users.email, inv.email)).for("update").limit(1);
     if (existing?.blocked) return { ok: false, reason: "refused" } as const;
+
+    // Niveau prérempli : appliqué seulement s'il est toujours actif, avec sa fédération (règle 24). Les unités
+    // suivent la fédération, comme au choix du niveau, sauf si l'élève les a choisies lui-même.
+    const [level] = inv.levelId
+      ? await tx
+          .select({ id: schema.levels.id, publicId: schema.levels.publicId, units: schema.federations.defaultUnits })
+          .from(schema.levels)
+          .innerJoin(schema.federations, eq(schema.federations.id, schema.levels.federationId))
+          .where(and(eq(schema.levels.id, inv.levelId), eq(schema.levels.active, true), eq(schema.federations.active, true)))
+          .limit(1)
+      : [];
+    const units = level?.units === "imperial" ? "imperial" : "metric";
+    const levelSet = (unitsSet: boolean) => (level ? (unitsSet ? { levelId: level.id } : { levelId: level.id, units }) : {});
 
     let userId: number;
     let newAccount = false;
@@ -326,22 +373,26 @@ export async function activateInvitation(
       if (existing?.verifiedAt) return { ok: false, reason: "login-required" } as const;
       if (existing) {
         userId = existing.id;
-        await tx.update(schema.users).set({ verifiedAt: new Date(), levelId: inv.levelId ?? existing.levelId }).where(eq(schema.users.id, userId));
+        await tx.update(schema.users).set({ verifiedAt: new Date(), ...levelSet(existing.unitsSet) }).where(eq(schema.users.id, userId));
       } else {
         const [created] = await tx
           .insert(schema.users)
           .values({
             publicId: newPublicId(), email: inv.email, emailCanonical: canonicalEmail(inv.email), locale: opts.locale,
-            verifiedAt: new Date(), levelId: inv.levelId,
+            verifiedAt: new Date(), ...levelSet(false),
           })
+          // Deux activations simultanées pour la même nouvelle adresse (deux centres) : la seconde trouve le compte
+          // créé et confirmé par la première, et demande donc une connexion, comme pour tout compte confirmé.
+          .onConflictDoNothing({ target: schema.users.email })
           .returning({ id: schema.users.id });
+        if (!created) return { ok: false, reason: "login-required" } as const;
         userId = created.id;
       }
       newAccount = true;
     } else {
       if (!existing || existing.id !== by.sessionUserId) return { ok: false, reason: "wrong-account" } as const;
       userId = existing.id;
-      if (opts.applyLevel && inv.levelId) await tx.update(schema.users).set({ levelId: inv.levelId }).where(eq(schema.users.id, userId));
+      if (opts.applyLevel && level) await tx.update(schema.users).set(levelSet(existing.unitsSet)).where(eq(schema.users.id, userId));
     }
 
     const tier = inv.tier as AccessTier;
@@ -364,9 +415,6 @@ export async function activateInvitation(
         set: opts.share ? { shareConsentAt: now, shareRevokedAt: null } : { centerId: inv.centerId },
       });
 
-    const [level] = inv.levelId
-      ? await tx.select({ publicId: schema.levels.publicId }).from(schema.levels).where(eq(schema.levels.id, inv.levelId)).limit(1)
-      : [];
     return { ok: true, userId, newAccount, tier, levelPublicId: level?.publicId ?? null, centerName: center.name } as const;
   }).catch((e) => {
     if (e instanceof NoStockError) return { ok: false, reason: "no-stock" } as const;

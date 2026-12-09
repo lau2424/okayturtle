@@ -11,6 +11,7 @@ export { MAX_GIFT_UNITS };
 import { getCenterStock } from "./center-stock";
 import { listCenterInvitations } from "./center-invitations";
 import { listCenterStudents } from "./center-students";
+import { restoreDisputedLot } from "./center-refunds";
 
 export type { CenterDecision };
 
@@ -38,11 +39,12 @@ export async function listCenters(status: CenterStatus | null, search = "") {
       createdAt: schema.diveCenters.createdAt,
       managerEmail: schema.users.email,
       managerBlocked: schema.users.blocked,
-      bought: sql<number>`(select coalesce(sum(o.pack_size), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status in ('paid', 'disputed'))`,
+      // Mêmes définitions que les ventes et les indicateurs : achats payés, hors unités offertes, remboursements déduits.
+      bought: sql<number>`(select coalesce(sum(o.pack_size), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status in ('paid', 'disputed') and o.amount_cents > 0)`,
       used: sql<number>`(select coalesce(sum(o.units_used), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status in ('paid', 'disputed'))`,
       revenue: sql<number>`(select coalesce(sum(o.amount_cents - o.amount_refunded_cents), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.amount_cents > 0)`,
-      stockDm: sql<number>`(select coalesce(sum(o.pack_size - o.units_used - o.units_refunding - o.units_refunded), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.expires_at > now() and o.tier = 'divemaster')`,
-      stockInst: sql<number>`(select coalesce(sum(o.pack_size - o.units_used - o.units_refunding - o.units_refunded), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.expires_at > now() and o.tier = 'instructor')`,
+      stockDm: sql<number>`(select coalesce(sum(o.pack_size - o.units_used - o.units_refunding - o.units_refunded), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.expires_at > now() and o.tier = 'divemaster' and ${schema.diveCenters.status} <> 'closed')`,
+      stockInst: sql<number>`(select coalesce(sum(o.pack_size - o.units_used - o.units_refunding - o.units_refunded), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.expires_at > now() and o.tier = 'instructor' and ${schema.diveCenters.status} <> 'closed')`,
     })
     .from(schema.diveCenters)
     .innerJoin(schema.users, eq(schema.users.id, schema.diveCenters.managerUserId))
@@ -107,7 +109,8 @@ export async function getCenterDetail(centerPublicId: string) {
     db
       .select({ action: schema.auditLog.action, target: schema.auditLog.target, createdAt: schema.auditLog.createdAt })
       .from(schema.auditLog)
-      .where(and(sql`${schema.auditLog.target} like ${"center:" + center.publicId + "%"}`))
+      // Préfixe comparé tel quel : un « _ » dans l'identifiant n'est pas un joker.
+      .where(sql`left(${schema.auditLog.target}, ${("center:" + center.publicId).length}) = ${"center:" + center.publicId}`)
       .orderBy(desc(schema.auditLog.createdAt))
       .limit(50),
   ]);
@@ -119,7 +122,10 @@ export async function getCenterDetail(centerPublicId: string) {
       publicId: l.publicId, tier: l.tier as AccessTier, packSize: l.packSize, unitPriceCents: l.unitPriceCents, amountCents: l.amountCents,
       amountRefundedCents: l.amountRefundedCents, status: l.status, paidAt: l.paidAt, expiresAt: l.expiresAt, used: l.unitsUsed,
       refunding: l.unitsRefunding, refunded: l.unitsRefunded, gift: (l.amountCents ?? 0) === 0 && l.status !== "failed",
-      left: Math.max(0, l.packSize - l.unitsUsed - l.unitsRefunding - l.unitsRefunded),
+      // Restants utilisables : zéro pour un lot expiré, contesté ou d'un centre fermé, comme côté centre.
+      left: l.status === "paid" && l.expiresAt && l.expiresAt.getTime() > Date.now() && center.status !== "closed"
+        ? Math.max(0, l.packSize - l.unitsUsed - l.unitsRefunding - l.unitsRefunded)
+        : 0,
     })),
     invitations,
     students,
@@ -141,6 +147,13 @@ export async function giftUnits(centerPublicId: string, tier: AccessTier, quanti
 }
 
 /** Indicateurs de l'offre centres (section « Indicateurs » de docs/21). Les unités offertes ne comptent pas comme ventes. */
+/** Rétablit un lot contesté (contestation gagnée) : ses unités restantes reviennent au stock. */
+export async function restoreLot(lotPublicId: string): Promise<boolean> {
+  const admin = await requireAdmin();
+  const [lot] = await db.select({ id: schema.centerOrders.id }).from(schema.centerOrders).where(eq(schema.centerOrders.publicId, lotPublicId)).limit(1);
+  return lot ? restoreDisputedLot(lot.id, admin.id) : false;
+}
+
 export async function getCenterIndicators() {
   await requireAdmin();
   return computeCenterIndicators();

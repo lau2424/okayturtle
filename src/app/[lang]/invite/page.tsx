@@ -34,6 +34,11 @@ export default async function InvitePage({
     </section>
   );
 
+  // Sans le jeton de l'e-mail ni session, l'identifiant public ne montre rien de l'invitation (adresse, centre, état) :
+  // seul le titulaire de l'adresse, connecté, la voit.
+  if (!token && id && !user) {
+    return message(v.idLoginTitle, v.idLogin, <p><Link className="btn btn-primary" href={`/${lang}/login`}>{v.login}</Link></p>);
+  }
   // Compte bloqué ou administrateur : rien n'est révélé, le lien est simplement invalide.
   if (!view || view.account === "blocked" || view.account === "admin" || error === "refused" || error === "invalid") {
     return message(v.invalidTitle, v.invalid);
@@ -100,7 +105,7 @@ export default async function InvitePage({
     action = (
       <form action={inviteLoginAction} className="stack">
         <input type="hidden" name="lang" value={lang} />
-        <input type="hidden" name="id" value={view.publicId} />
+        <input type="hidden" name="token" value={token ?? ""} />
         <h2 className="text-xl">{v.existingTitle}</h2>
         <p>{v.existing}</p>
         <button className="btn btn-primary" type="submit">{v.sendLink}</button>

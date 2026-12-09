@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pageContext, formatDate } from "@/lib/page";
-import { getCurrentUser } from "@/lib/dal/auth";
+import { getCurrentUser, type CurrentUser } from "@/lib/dal/auth";
+import type { Dictionary } from "@/lib/i18n/dictionary";
 import { getMyCenter, getMyCenterId } from "@/lib/dal/centers";
 import { getCenterStock } from "@/lib/dal/center-stock";
 import { listMyCenterOrders } from "@/lib/dal/center-billing";
+import { listCenterStudents } from "@/lib/dal/center-students";
 import { adminEmails } from "@/lib/config";
 import { countryOptions } from "@/lib/profile";
 import { localeNames, translatedLocales } from "@/lib/i18n/config";
@@ -105,6 +107,7 @@ export default async function CenterPage({
           {center.status !== "pending" && reason}
         </div>
         {center.status === "refused" && (<div className="card stack">{applyForm(c.resubmit)}</div>)}
+        {center.status === "suspended" && <SuspendedRefunds lang={lang} c={c} user={user} q={await searchParams} />}
         {center.status !== "closed" && <CloseCard lang={lang} c={c} error={t.errors.generic} />}
       </section>
     );
@@ -112,7 +115,8 @@ export default async function CenterPage({
 
   // Centre validé : tableau de bord.
   const centerId = await getMyCenterId(user.id);
-  const [stock, orders] = await Promise.all([getCenterStock(centerId!), listMyCenterOrders(user)]);
+  const [stock, orders, students] = await Promise.all([getCenterStock(centerId!), listMyCenterOrders(user), listCenterStudents(centerId!)]);
+  const activeStudents = students.filter((s) => s.offeredActive).length;
   const tiers = [["divemaster", t.pricing.dm], ["instructor", t.pricing.instructor]] as const;
   const tierName = (k: string) => (k === "instructor" ? t.pricing.instructor : t.pricing.dm);
   const q = await searchParams;
@@ -147,6 +151,7 @@ export default async function CenterPage({
             </tbody>
           </table>
         </div>
+        <p>{c.activeStudents.replace("{n}", String(activeStudents))}</p>
         <p className="flex flex-wrap gap-2">
           <Link className="btn btn-primary" href={`/${lang}/center/buy`}>{c.buy}</Link>
           <Link className="btn btn-light" href={`/${lang}/center/invite`}>{c.invite}</Link>
@@ -165,9 +170,9 @@ export default async function CenterPage({
                 <div className="min-w-0 flex flex-col gap-1">
                   <p className="font-bold">{c.pack.replace("{n}", String(o.packSize))} · {tierName(o.tier)}</p>
                   <p className="text-sm">
-                    {c.colDate} : {o.paidAt ? formatDate(o.paidAt, lang) : "—"}
-                    {" · "}{c.colUsed} : {o.used}
-                    {" · "}{c.colLeft} : {o.remaining}
+                    {c.colDate}{c.sep}{o.paidAt ? formatDate(o.paidAt, lang) : "—"}
+                    {" · "}{c.colUsed}{c.sep}{o.used}
+                    {" · "}{c.colLeft}{c.sep}{o.remaining}
                     {o.refunding > 0 && <> · {c.refundingNote.replace("{n}", String(o.refunding))}</>}
                     {o.refunded > 0 && <> · {c.refundedNote.replace("{n}", String(o.refunded))}</>}
                     {o.status === "disputed" && <> · {c.disputed}</>}
@@ -214,6 +219,30 @@ function CloseCard({ lang, c, error }: { lang: string; c: { closeTitle: string; 
     <div className="card card-flat stack">
       <h2 className="text-2xl">{c.closeTitle}</h2>
       <CloseCenterForm lang={lang} labels={{ hint: c.closeHint, confirm: c.closeConfirm, cta: c.closeCta, error }} />
+    </div>
+  );
+}
+
+/** Centre suspendu : il garde le droit de se faire rembourser les unités inutilisées de ses lots récents. */
+async function SuspendedRefunds({ lang, c, user, q }: { lang: string; c: Dictionary["center"]; user: CurrentUser; q: { m?: string; n?: string } }) {
+  const orders = (await listMyCenterOrders(user)).filter((o) => o.refundable > 0 && o.refundUntil);
+  const ok = q.m === "refund-ok" ? c.refundOk.replace("{n}", String(Math.max(0, Math.min(10_000, Number(q.n) || 0)))) : null;
+  const warn = q.m === "refund-failed" ? c.refundFailed : q.m === "refund-none" ? c.refundNone : null;
+  if (orders.length === 0 && !ok && !warn) return null;
+  return (
+    <div className="card stack">
+      {ok && <p className="notice" role="status">{ok}</p>}
+      {warn && <p className="notice notice-warn" role="alert">{warn}</p>}
+      <ul className="flex flex-col gap-2">
+        {orders.map((o) => (
+          <li key={o.publicId}>
+            <Link className="link" href={`/${lang}/center/refund?order=${o.publicId}`} aria-label={c.refundCtaAria.replace("{date}", o.paidAt ? formatDate(o.paidAt, lang) : "")}>
+              {c.refundCta.replace("{n}", String(o.refundable))}
+            </Link>
+            <span className="block text-sm muted">{c.refundUntil.replace("{date}", formatDate(o.refundUntil!, lang))}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

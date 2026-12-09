@@ -24,6 +24,7 @@ export type CenterStudentRow = {
   sharing: boolean;
   offeredEndsAt: Date | null; // fin du dernier accès offert par ce centre
   offeredTier: AccessTier | null;
+  offeredActive: boolean; // l'accès offert court encore
   unitsUsed: number; // unités de ce centre utilisées pour cet élève (activations et prolongations)
   extendable: boolean; // compte toujours actif (règle 27)
 };
@@ -40,6 +41,7 @@ export async function listCenterStudents(centerId: number): Promise<CenterStuden
     .where(eq(schema.centerStudents.centerId, centerId))
     .orderBy(desc(schema.centerStudents.createdAt));
   if (rows.length === 0) return [];
+  const now = Date.now();
   const ents = await db
     .select({ userId: schema.entitlements.userId, tier: schema.entitlements.tier, endsAt: schema.entitlements.endsAt })
     .from(schema.entitlements)
@@ -51,6 +53,7 @@ export async function listCenterStudents(centerId: number): Promise<CenterStuden
     return {
       userPublicId: r.publicId, email: r.email, since: r.since, sharing: shareActive(r.consentAt, r.revokedAt),
       offeredEndsAt: mine[0]?.endsAt ?? null, offeredTier: (mine[0]?.tier as AccessTier) ?? null, unitsUsed: mine.length, extendable: !r.blocked,
+      offeredActive: !!mine[0] && mine[0].endsAt.getTime() > now,
     };
   });
 }
@@ -99,6 +102,7 @@ type StudentBase = {
   email: string;
   since: Date;
   offeredEndsAt: Date | null;
+  offeredActive: boolean;
   offeredTier: AccessTier | null;
   invitations: StudentInvitationLine[];
 };
@@ -145,6 +149,7 @@ export async function getStudentProgress(centerId: number, userPublicId: string)
   const now = Date.now();
   const base: StudentBase = {
     email: s.email, since: s.since, offeredEndsAt: offered?.endsAt ?? null, offeredTier: (offered?.tier as AccessTier) ?? null,
+    offeredActive: !!offered && offered.endsAt.getTime() > Date.now(),
     invitations: invitations.map((i) => ({
       tier: i.tier as AccessTier, sentAt: i.sentAt, activatedAt: i.activatedAt,
       state: i.status === "pending" && i.expiresAt.getTime() <= now ? "expired" : (i.status as InvitationState),

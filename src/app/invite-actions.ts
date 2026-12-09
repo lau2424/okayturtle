@@ -11,7 +11,7 @@ import { clientIp, getCurrentUser, openSession, requestMagicLink } from "@/lib/d
 import { setShareConsent } from "@/lib/dal/center-students";
 import { rateLimit } from "@/lib/ratelimit";
 import { hashToken } from "@/lib/ids";
-import { activateInvitation, getInvitationByPublicId } from "@/lib/dal/center-invitations";
+import { activateInvitation, getInvitationByToken } from "@/lib/dal/center-invitations";
 import { profilePending } from "@/lib/dal/profile";
 import { isProd } from "@/lib/config";
 import { NEXT_COOKIE } from "@/lib/next-cookie";
@@ -37,7 +37,9 @@ export async function activateInviteAction(formData: FormData): Promise<void> {
 
   // Limite propre à l'activation (règle 26) : par invitation, et par adresse IP assez large pour une classe
   // entière qui active sur le wifi du centre.
-  const key = token.success ? hashToken(token.data).slice(0, 32) : id.success ? id.data : "none";
+  // Clé : l'invitation elle-même, quel que soit le lien utilisé (premier e-mail, rappel ou identifiant public).
+  const target = token.success ? await getInvitationByToken(token.data) : null;
+  const key = target ? target.publicId : token.success ? hashToken(token.data).slice(0, 32) : id.success ? id.data : "none";
   if (!(await rateLimit(`invite:${key}`, 10, 3600)) || !(await rateLimit(`invite-ip:${await clientIp()}`, 120, 3600))) {
     redirect(`/${locale}/invite?${token.success ? `token=${encodeURIComponent(token.data)}` : `id=${id.success ? id.data : ""}`}&e=limited`);
   }
@@ -65,14 +67,16 @@ export async function activateInviteAction(formData: FormData): Promise<void> {
  */
 export async function inviteLoginAction(formData: FormData): Promise<void> {
   const locale = lang(formData);
-  const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) redirect(`/${locale}/invite?e=invalid`);
-  const view = await getInvitationByPublicId(id.data);
-  if (!view || view.state !== "pending") redirect(`/${locale}/invite?id=${id.data}`);
+  // Le jeton de l'e-mail est exigé : l'identifiant public seul ne permet pas de faire envoyer des e-mails à l'invité.
+  const token = tokenSchema.safeParse(formData.get("token"));
+  if (!token.success) redirect(`/${locale}/invite?e=invalid`);
+  const view = await getInvitationByToken(token.data);
+  const back = `/${locale}/invite?token=${encodeURIComponent(token.data)}`;
+  if (!view || view.state !== "pending") redirect(back);
   const jar = await cookies();
-  jar.set(NEXT_COOKIE, `invite:${id.data}`, { httpOnly: true, secure: isProd, sameSite: "lax", path: "/", maxAge: 3600 });
+  jar.set(NEXT_COOKIE, `invite:${view.publicId}`, { httpOnly: true, secure: isProd, sameSite: "lax", path: "/", maxAge: 3600 });
   const result = await requestMagicLink(view.email, isLocale(locale) ? locale : "en");
-  if (result === "limited") redirect(`/${locale}/invite?id=${id.data}&e=limited`);
+  if (result === "limited") redirect(`${back}&e=limited`);
   redirect(`/${locale}/login/sent`);
 }
 

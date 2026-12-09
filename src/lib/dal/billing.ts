@@ -1,5 +1,5 @@
 import "server-only";
-import { applyLotDispute, applyLotRefundTotal, lotByPaymentIntent } from "./center-refunds";
+import { applyLotDispute, applyLotRefundFailed, applyLotRefundTotal, lotByPaymentIntent, restoreDisputedLot } from "./center-refunds";
 import Stripe from "stripe";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db, schema } from "../db";
@@ -11,7 +11,7 @@ import { audit } from "../audit";
 import { OFFERS, stripePriceId } from "../offers";
 import type { CurrentUser } from "./auth";
 import type { Tier } from "./catalog";
-import { openEntitlement } from "./entitlements";
+import { openEntitlement, revokeEntitlement } from "./entitlements";
 import { CENTER_ORDER_KIND, handleCenterCheckoutCompleted, markCenterCheckoutFailed } from "./center-billing";
 
 export { stripe, paymentsMode } from "./stripe-client";
@@ -57,13 +57,15 @@ export async function fulfillOrder(
 
 /**
  * Retire l'accès ouvert par une commande remboursée ou contestée.
- * Les autres droits du compte (autre achat, accès offert) ne sont pas touchés.
+ * Les autres droits du compte restent, mais ceux empilés après lui reculent des jours retirés.
  */
 async function revokeOrder(paymentIntentId: string, status: "refunded" | "disputed"): Promise<void> {
   const [order] = await db.select().from(schema.orders).where(eq(schema.orders.stripePaymentIntentId, paymentIntentId)).limit(1);
   if (!order) return;
   await db.transaction(async (tx) => {
-    await tx.delete(schema.entitlements).where(eq(schema.entitlements.orderId, order.id));
+    const [ent] = await tx.select({ id: schema.entitlements.id }).from(schema.entitlements).where(eq(schema.entitlements.orderId, order.id)).limit(1);
+    // Les droits empilés après celui-ci reculent d'autant : ils ne gardent pas les jours remboursés.
+    if (ent) await revokeEntitlement(tx, ent.id);
     await tx.update(schema.orders).set({ status }).where(eq(schema.orders.id, order.id));
   });
   await audit(null, `order.${status}`, `order:${order.publicId}`);
@@ -172,6 +174,22 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
     const lotId = intent ? await lotByPaymentIntent(intent) : null;
     if (lotId !== null) await applyLotDispute(lotId);
     else if (intent) await revokeOrder(intent, "disputed");
+  } else if (event.type === "charge.dispute.closed") {
+    // Contestation gagnée sur un lot : ses unités reviennent. Le centre reste suspendu jusqu'à la décision de l'admin.
+    const dispute = event.data.object as Stripe.Dispute;
+    const intent = typeof dispute.payment_intent === "string" ? dispute.payment_intent : (dispute.payment_intent?.id ?? null);
+    const lotId = intent ? await lotByPaymentIntent(intent) : null;
+    if (lotId !== null && dispute.status === "won") await restoreDisputedLot(lotId, null);
+  } else if (event.type === "charge.refund.updated" || event.type === "refund.failed") {
+    // Remboursement d'un lot annoncé puis échoué : le montant et les unités reviennent.
+    const refund = event.data.object as Stripe.Refund;
+    const intent = typeof refund.payment_intent === "string" ? refund.payment_intent : (refund.payment_intent?.id ?? null);
+    const lotId = intent ? await lotByPaymentIntent(intent) : null;
+    if (lotId !== null && refund.status === "failed") {
+      // Les deux événements peuvent arriver pour le même remboursement : on ne le traite qu'une fois, par son identifiant.
+      const first = await db.insert(schema.stripeEvents).values({ eventId: `refund-failed:${refund.id}`, type: "refund.failed" }).onConflictDoNothing().returning();
+      if (first.length > 0) await applyLotRefundFailed(lotId, refund.amount);
+    }
   }
 
   // Enregistré après traitement : si le traitement échoue, Stripe renvoie l'événement.

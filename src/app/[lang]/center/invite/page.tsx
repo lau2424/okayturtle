@@ -26,7 +26,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
   const [stock, levels, invitations] = await Promise.all([getCenterStock(centerId), listInviteLevels(), listCenterInvitations(centerId)]);
   const { m } = await searchParams;
   const notice = { resent: c.resent, cancelled: c.cancelledOk }[m ?? ""];
-  const warn = { stock: c.resendStock, "send-failed": c.resendFailed, failed: c.actionFailed }[m ?? ""];
+  const warn = { stock: c.resendStock, "send-failed": c.resendFailed, failed: c.actionFailed, limited: c.errLimited }[m ?? ""];
   const tierName = (k: string) => (k === "instructor" ? t.pricing.instructor : t.pricing.dm);
   const stateName: Record<string, string> = {
     pending: c.stPending, expired: c.stExpired, activated: c.stActivated, cancelled: c.stCancelled, failed: c.stFailed,
@@ -52,7 +52,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
             tier: c.inviteTier, level: c.inviteLevel, levelNone: c.inviteLevelNone, locale: c.inviteLocale, emails: c.inviteEmails,
             submit: c.inviteSubmit, available: c.inviteAvailable, sent: c.resultSent, failed: c.resultFailed, rejected: c.resultRejected,
             reasons: { invalid: c.reasonInvalid, duplicate: c.reasonDuplicate, self: c.reasonSelf, pending: c.reasonPending },
-            errors: { stock: c.errStock, "too-many": c.errTooMany, empty: c.errEmpty, level: c.errLevel, "not-approved": c.notApproved, generic: t.errors.generic },
+            errors: { stock: c.errStock, "too-many": c.errTooMany, empty: c.errEmpty, level: c.errLevel, "not-approved": c.inviteNotApproved, limited: c.errLimited, generic: t.errors.generic },
           }}
         />
       </div>
@@ -79,13 +79,13 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
                     <form action={invitationRowAction}>
                       <input type="hidden" name="lang" value={lang} />
                       <input type="hidden" name="id" value={i.publicId} />
-                      <button className="btn btn-light btn-sm" type="submit" name="op" value="resend" aria-label={`${c.resend} : ${i.email}`}>{c.resend}</button>
+                      <button className="btn btn-light btn-sm" type="submit" name="op" value="resend" aria-label={`${c.resend}${c.sep}${i.email}`}>{c.resend}</button>
                     </form>
                     {i.state !== "expired" && (
                       <form action={invitationRowAction}>
                         <input type="hidden" name="lang" value={lang} />
                         <input type="hidden" name="id" value={i.publicId} />
-                        <button className="btn btn-light btn-sm" type="submit" name="op" value="cancel" aria-label={`${c.cancel} : ${i.email}`}>{c.cancel}</button>
+                        <button className="btn btn-light btn-sm" type="submit" name="op" value="cancel" aria-label={`${c.cancel}${c.sep}${i.email}`}>{c.cancel}</button>
                       </form>
                     )}
                   </div>
