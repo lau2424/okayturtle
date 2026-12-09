@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { sql } from "drizzle-orm";
 import * as schema from "../src/lib/db/schema";
 import { mockQuestions } from "./mock-questions";
-import { FEDERATIONS, ensureReference, pid } from "./reference-data";
+import { FEDERATIONS, ensureExamFormats, ensureReference, pid } from "./reference-data";
 import { addDemoStandards } from "./demo-standards";
 
 if (process.env.NODE_ENV === "production") throw new Error("Seed de démonstration interdit en production");
@@ -33,23 +33,8 @@ async function main() {
   const { domainIds, levels } = await ensureReference(db);
   const levelIds = levels.map((l) => l.id);
 
-  // Formats de démonstration : les vraies valeurs viendront des documents du porteur du projet (docs/04).
-  for (const level of levels) {
-    const perDomain = level.tier === "divemaster" ? 2 : 3;
-    const [format] = await db
-      .insert(schema.examFormats)
-      .values({
-        levelId: level.id,
-        durationMinutes: level.tier === "divemaster" ? 15 : 25,
-        passPercent: 75,
-        source: "Valeurs de démonstration, non officielles",
-        isDemo: true,
-      })
-      .returning();
-    for (const code of ["physics", "physiology", "decompression", "equipment", "environment", "skills"]) {
-      await db.insert(schema.examFormatDomains).values({ formatId: format.id, domainId: domainIds.get(code)!, questionCount: perDomain });
-    }
-  }
+  // Format de l'examen blanc : le même qu'en production.
+  await ensureExamFormats(db, domainIds, levels);
 
   let count = 0;
   for (const mq of mockQuestions) {

@@ -645,6 +645,13 @@ async function main() {
   check("revue : remboursement échoué, 2 unités rendues une seule fois", instL.amountRefundedCents === 3000 && instL.unitsRefunded === 3, `${instL.amountRefundedCents} ${instL.unitsRefunded}`);
   check("revue : journal juste après le remboursement échoué", (await journalOf(instLot.id)) === leftOf(instL), `${await journalOf(instLot.id)} / ${leftOf(instL)}`);
 
+  // Un « charge.refunded » émis avant cet échec et livré après (nouvelle tentative de Stripe) ne retire plus rien.
+  const failedAt = Math.floor((await lotRow(instLot.id)).refundFailedAt!.getTime() / 1000);
+  await handleStripeEvent({ id: "evt_c_late_" + instLot.publicId, type: "charge.refunded", created: failedAt - 60, data: { object: { payment_intent: intent, amount_refunded: 5000, refunded: false } } } as never);
+  const lateL = await lotRow(instLot.id);
+  check("audit : charge.refunded antérieur à l'échec, livré en retard, ignoré", lateL.amountRefundedCents === instL.amountRefundedCents && lateL.unitsRefunded === instL.unitsRefunded, `${lateL.amountRefundedCents} ${lateL.unitsRefunded}`);
+  check("audit : journal inchangé après l'événement en retard", (await journalOf(instLot.id)) === leftOf(lateL));
+
   // Remboursement manuel d'un lot expiré : rien ne sort deux fois du journal.
   const expIntent = "pi_smoke_exp_" + newPublicId();
   const [expLot2] = await db.insert(schema.centerOrders).values({

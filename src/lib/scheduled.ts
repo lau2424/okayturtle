@@ -17,7 +17,16 @@ export function cronAuthorized(header: string | null): boolean {
 
 /** Traitements de l'heure : ménage, puis tâches des centres de plongée (expirations, rappels, alertes). */
 export async function runHourlyTasks(): Promise<void> {
-  await runMaintenance();
+  // Les deux traitements sont indépendants : un ménage en échec ne doit pas faire sauter les tâches des centres.
+  let failure: unknown = null;
+  try {
+    await runMaintenance();
+  } catch (e) {
+    failure = e;
+    console.error("[cron] échec du ménage");
+  }
   const report = await runCenterTasks();
   console.log(`[cron] centres : ${JSON.stringify(report)}`);
+  // L'échec remonte quand même : la route répond 500 et il reste visible dans les journaux.
+  if (failure) throw failure;
 }

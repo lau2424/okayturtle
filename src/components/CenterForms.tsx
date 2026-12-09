@@ -81,7 +81,7 @@ export function CloseCenterForm({ lang, labels }: { lang: string; labels: { hint
 }
 
 type InviteLabels = {
-  tier: string; level: string; levelNone: string; locale: string; emails: string; submit: string; available: string;
+  tier: string; level: string; levelNone: string; locale: string; emails: string; submit: string; available: string; availableOne: string;
   sent: string; failed: string; rejected: string; reasons: Record<string, string>; errors: Record<string, string>;
 };
 
@@ -110,7 +110,7 @@ export function InviteForm({
         {tiers.map((t) => (
           <label key={t.key} className="flex items-center gap-2">
             <input type="radio" name="tier" value={t.key} defaultChecked={v.tier === t.key} onChange={() => setTier(t.key)} />
-            <span>{t.name} <span className="muted text-sm">· {labels.available.replace("{n}", String(t.available))}</span></span>
+            <span>{t.name} <span className="muted text-sm">· {(t.available === 1 ? labels.availableOne : labels.available).replace("{n}", String(t.available))}</span></span>
           </label>
         ))}
       </fieldset>

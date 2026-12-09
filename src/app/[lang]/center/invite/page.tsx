@@ -50,7 +50,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
           defaults={{ tier: defaultTier, locale: center.emailLocale }}
           labels={{
             tier: c.inviteTier, level: c.inviteLevel, levelNone: c.inviteLevelNone, locale: c.inviteLocale, emails: c.inviteEmails,
-            submit: c.inviteSubmit, available: c.inviteAvailable, sent: c.resultSent, failed: c.resultFailed, rejected: c.resultRejected,
+            submit: c.inviteSubmit, available: c.inviteAvailable, availableOne: c.inviteAvailableOne, sent: c.resultSent, failed: c.resultFailed, rejected: c.resultRejected,
             reasons: { invalid: c.reasonInvalid, duplicate: c.reasonDuplicate, self: c.reasonSelf, pending: c.reasonPending },
             errors: { stock: c.errStock, "too-many": c.errTooMany, empty: c.errEmpty, level: c.errLevel, "not-approved": c.inviteNotApproved, limited: c.errLimited, generic: t.errors.generic },
           }}

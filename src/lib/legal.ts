@@ -131,12 +131,16 @@ export function getLegal(doc: LegalDoc, lang: string): LegalPage {
                 "Si tu choisis de les donner : ton prénom, ta tranche d'âge, ton pays, le mois prévu de ton examen, ton centre de formation, ton nombre de plongées, ton objectif et la façon dont tu nous as connus. Ces informations sont facultatives. Elles servent à adapter le service et à comprendre qui l'utilise.",
                 "Nous ne t'envoyons des e-mails commerciaux que si tu as coché la case prévue. Tu peux retirer ton accord à tout moment depuis la page Compte.",
                 "Nous ne collectons ni mot de passe (connexion par lien envoyé par e-mail), ni données de carte bancaire (traitées par Stripe).",
+                "Si un centre de plongée t'invite : il nous donne ton adresse e-mail pour t'envoyer l'invitation, avant même que tu aies un compte. Si tu n'actives pas l'invitation, cette adresse ne sert à rien d'autre.",
+                "Si tu acceptes de partager ta progression avec un centre qui t'a offert un accès : ce centre voit tes scores par thème et tes examens blancs, rien d'autre. Tu peux arrêter ce partage à tout moment depuis la page Compte.",
               ]
             : [
                 "Your email address, your language, your agency and level, your answers and scores, your purchase history and technical logs (including IP address, to limit abuse).",
                 "If you choose to give them: your first name, age range, country, planned exam month, dive center, number of dives, goal and how you heard about us. This information is optional. It is used to adapt the service and to understand who uses it.",
                 "We only send you marketing emails if you ticked the box for it. You can withdraw your consent at any time from the Account page.",
                 "We collect no password (login uses a link sent by email) and no card data (handled by Stripe).",
+                "If a dive center invites you: it gives us your email address so we can send the invitation, before you even have an account. If you do not activate the invitation, that address is used for nothing else.",
+                "If you agree to share your progress with a center that offered you access: that center sees your scores by topic and your mock exams, nothing else. You can stop sharing at any time from the Account page.",
               ],
         },
         {
@@ -151,16 +155,16 @@ export function getLegal(doc: LegalDoc, lang: string): LegalPage {
           h: fr ? "Sous-traitants" : "Processors",
           p: [
             fr
-              ? "Stripe (paiement), Resend (envoi des e-mails de connexion), l'hébergeur du serveur et le prestataire de sauvegarde."
-              : "Stripe (payment), Resend (login emails), the server hosting provider and the backup storage provider.",
+              ? "Stripe (paiement), Resend (envoi des e-mails : liens de connexion, invitations des centres et messages liés à ton accès), l'hébergeur du serveur et le prestataire de sauvegarde."
+              : "Stripe (payment), Resend (emails: login links, dive center invitations and messages about your access), the server hosting provider and the backup storage provider.",
           ],
         },
         {
           h: fr ? "Cookies" : "Cookies",
           p: [
             fr
-              ? "Un seul cookie, strictement nécessaire : celui qui garde ta session ouverte. Aucun cookie publicitaire ni de mesure d'audience."
-              : "A single, strictly necessary cookie: the one that keeps you logged in. No advertising or analytics cookies.",
+              ? "Uniquement des cookies strictement nécessaires : celui qui garde ta session ouverte, et deux cookies d'une heure au plus qui retiennent, le temps de te connecter, le niveau que tu viens de choisir et la page où te ramener. Aucun cookie publicitaire ni de mesure d'audience."
+              : "Strictly necessary cookies only: the one that keeps you logged in, and two cookies lasting at most one hour that remember, while you log in, the level you just chose and the page to bring you back to. No advertising or analytics cookies.",
           ],
         },
         {

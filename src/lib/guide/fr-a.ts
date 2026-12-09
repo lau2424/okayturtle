@@ -140,7 +140,7 @@ export const frA: Record<"study-method" | "federations-compared" | "recreational
       ] },
       { type: "p", text: "Les brevets des autres organismes reçoivent des **équivalences** listées en annexe du Code du sport. Un plongeur PADI ou SSI peut donc plonger en club français, avec les aptitudes correspondant à sa carte et son expérience." },
       { type: "h3", text: "Les qualifications d'enseignant" },
-      { type: "p", text: "Le Code classe les encadrants par niveaux d'enseignement, de **E1 à E4**, qui fixent la profondeur jusqu'à laquelle ils peuvent enseigner. Côté fédéral bénévole : l'Initiateur (E2) enseigne dans la zone la moins profonde, le **MF1 (E3) jusqu'à 40 m**, le **MF2 (E4) jusqu'à 60 m**. Côté professionnel : le **BPJEPS** mention plongée subaquatique correspond en règle générale à E3, le **DEJEPS** à E4, et le DESJEPS au plus haut niveau." },
+      { type: "p", text: "Le Code classe les encadrants par niveaux d'enseignement, de **E1 à E4**, qui fixent la profondeur jusqu'à laquelle ils peuvent enseigner. Côté fédéral bénévole : l'Initiateur (E1, ou E2 s'il est aussi Guide de palanquée) enseigne dans la zone la moins profonde, le **MF1 (E3) jusqu'à 40 m**, le **MF2 (E4) jusqu'à 60 m**. Côté professionnel : le **BPJEPS** mention plongée subaquatique correspond en règle générale à E3, le **DEJEPS** à E4, et le DESJEPS au plus haut niveau." },
       { type: "tip", title: "Le point qui surprend les moniteurs étrangers", text: "Enseigner la plongée contre rémunération en France exige un diplôme d'État (BPJEPS, DEJEPS…) ou une qualification reconnue par l'administration. Un moniteur PADI ou SSI venu d'ailleurs ne peut pas simplement s'installer et facturer des cours : il doit faire reconnaître sa qualification ou passer le diplôme français. Renseigne-toi avant de signer un contrat." },
 
       { type: "h2", text: "Le tableau récapitulatif" },
@@ -193,7 +193,7 @@ export const frA: Record<"study-method" | "federations-compared" | "recreational
       { type: "h3", text: "2. Plusieurs gaz" },
       { type: "ul", items: [
         "**Le gaz fond** : air, nitrox ou trimix selon la profondeur.",
-        "**Les gaz de décompression**, riches en oxygène, pour accélérer l'élimination de l'azote : par exemple un EAN50 à partir de 21 m et de l'oxygène pur à 6 m (PpO2 de 1,6 bar dans les deux cas).",
+        "**Les gaz de décompression**, riches en oxygène, pour accélérer l'élimination de l'azote : par exemple un EAN50 à partir de 21 m et de l'oxygène pur à 6 m (PpO2 proche de 1,6 bar dans les deux cas).",
         "**Le trimix** (oxygène, hélium, azote) au-delà de 40 à 60 m : l'hélium remplace une partie de l'azote, ce qui réduit la **narcose** et la **densité du gaz**, donc l'effort respiratoire. On calcule une profondeur équivalente narcotique (END) pour choisir la proportion d'hélium.",
         "**Les mélanges hypoxiques** (moins de 21 % d'oxygène) pour les très grandes profondeurs, qui ne sont pas respirables en surface : il faut un gaz de transit pour la descente.",
       ] },
@@ -226,7 +226,7 @@ export const frA: Record<"study-method" | "federations-compared" | "recreational
 
       { type: "h2", text: "Faut-il viser le tek ?" },
       { type: "p", text: "Ce n'est pas une étape obligatoire : beaucoup de professionnels font toute leur carrière en récréatif, et c'est là qu'est l'essentiel du travail. Mais le tek ouvre des sites inaccessibles autrement, et il rend meilleur plongeur : flottabilité, trim, gestion du stress, planification. Si tu y penses, la meilleure préparation est une théorie solide (pressions partielles, décompression, gestion des gaz) : exactement ce que tu travailles en préparant ton Divemaster ou ton monitorat." },
-      { type: "cta", title: "Muscle ta théorie de décompression", text: "Lance une révision rapide sur la décompression ou les gaz : 6 questions, chacune expliquée." },
+      { type: "cta", title: "Muscle ta théorie de décompression", text: "Lance une révision rapide sur la décompression ou la physique : 6 questions, chacune expliquée." },
     ],
   },
 
@@ -261,9 +261,9 @@ export const frA: Record<"study-method" | "federations-compared" | "recreational
       { type: "h2", text: "FFESSM Guide de palanquée (Niveau 4)" },
       { type: "p", text: "C'est un niveau exigeant, réputé l'un des plus complets parmi les niveaux de guide." },
       { type: "ul", items: [
-        "**Prérequis** : 18 ans, Niveau 3, la qualification de secourisme fédérale (RIFAP), une licence et un certificat médical. Une expérience solide en autonomie est fortement recommandée.",
+        "**Prérequis** : 17 ans au moins le jour de l'examen (18 ans pour encadrer), Niveau 3, la qualification de secourisme fédérale (RIFAP), une licence et un certificat médical. Une expérience solide en autonomie est fortement recommandée.",
         "**Prérogatives** : guider une palanquée en exploration jusqu'à 40 m, et en autonomie jusqu'à 60 m. Couplé à l'Initiateur, il peut aussi enseigner dans la zone peu profonde.",
-        "**Épreuves** : condition physique (nage, apnée, mannequin), conduite de palanquée, sauvetage, et **épreuves théoriques écrites** : physique, physiologie et accidents, décompression avec les tables MN90 et les ordinateurs, matériel, réglementation, environnement. Chaque épreuve est notée, et certaines peuvent être éliminatoires selon le règlement en vigueur.",
+        "**Épreuves** : condition physique (nage, apnée, mannequin), conduite de palanquée, sauvetage, et **épreuves théoriques** : trois écrits (désaturation ; anatomie, physiologie et physiopathologie du plongeur ; cadre réglementaire) et un oral sur le matériel. Chaque épreuve est notée, et certaines peuvent être éliminatoires selon le règlement en vigueur.",
         "**Format** : souvent un examen organisé par la commission technique régionale, après une formation au sein du club ou d'un stage.",
       ] },
       { type: "h2", text: "BSAC Dive Leader et CMAS 3 étoiles" },
@@ -319,8 +319,8 @@ export const frA: Record<"study-method" | "federations-compared" | "recreational
       { type: "h2", text: "En France : deux voies, bénévole ou professionnelle" },
       { type: "h3", text: "La voie fédérale bénévole : Initiateur, MF1, MF2" },
       { type: "ul", items: [
-        "**L'Initiateur (E2)** est le premier pas : il enseigne dans la zone peu profonde, souvent en piscine et en début de formation.",
-        "**Le MF1 (Moniteur fédéral 1er degré, E3)** enseigne jusqu'à 40 m et peut être directeur de plongée. Prérequis habituels : 18 ans, Guide de palanquée, Initiateur, secourisme (RIFAP), licence et certificat médical.",
+        "**L'Initiateur (E1, puis E2 une fois Guide de palanquée)** est le premier pas : il enseigne dans la zone peu profonde, souvent en piscine et en début de formation.",
+        "**Le MF1 (Moniteur fédéral 1er degré, E3)** enseigne jusqu'à 40 m et peut être directeur de plongée. Prérequis habituels : 18 ans, Guide de palanquée, secourisme (RIFAP), licence et certificat médical, plus le permis bateau côtier pour l'examen. L'Initiateur n'est pas obligatoire, mais il ouvre une filière allégée.",
         "**Le déroulé du MF1** : un stage initial, puis un **stage pédagogique en situation** (souvent plusieurs mois en club, sous la tutelle de moniteurs expérimentés), et enfin l'examen. On y évalue la pédagogie pratique (séances en milieu naturel), la pédagogie théorique (cours en salle), la réglementation, l'organisation de la plongée et le matériel.",
         "**Le MF2 (E4)** enseigne jusqu'à 60 m et forme les futurs moniteurs.",
         "**Limite importante** : MF1 et MF2 enseignent **bénévolement**. Ils ne peuvent pas être rémunérés pour enseigner.",

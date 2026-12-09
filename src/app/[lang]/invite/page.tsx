@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/dal/auth";
 import { getInvitationByPublicId, getInvitationByToken, type InvitationView } from "@/lib/dal/center-invitations";
 import { activateInviteAction, inviteLoginAction } from "../../invite-actions";
 import { logoutAction } from "../../actions";
+import { fill as fillText } from "@/lib/fill";
 import { Turtle } from "@/components/Turtle";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -40,7 +41,8 @@ export default async function InvitePage({
     return message(v.idLoginTitle, v.idLogin, <p><Link className="btn btn-primary" href={`/${lang}/login`}>{v.login}</Link></p>);
   }
   // Compte bloqué ou administrateur : rien n'est révélé, le lien est simplement invalide.
-  if (!view || view.account === "blocked" || view.account === "admin" || error === "refused" || error === "invalid") {
+  // Un second envoi du formulaire après une activation réussie revient avec « invalid » : on montre alors « déjà activée ».
+  if (!view || view.account === "blocked" || view.account === "admin" || error === "refused" || (error === "invalid" && view.state !== "activated")) {
     return message(v.invalidTitle, v.invalid);
   }
   if (view.state === "activated") {
@@ -60,7 +62,7 @@ export default async function InvitePage({
     ));
   }
 
-  const fill = (s: string) => s.replace("{center}", view.centerName);
+  const fill = (s: string) => fillText(s, { center: view.centerName });
   const tierName = view.tier === "instructor" ? t.pricing.instructor : t.pricing.dm;
   const levelName = view.level ? `${view.level.federation} · ${view.level.name}` : null;
   const shareBox = (

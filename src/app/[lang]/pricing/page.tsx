@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { pageContext, formatDate, formatPrice, type LangParams } from "@/lib/page";
 import { getCurrentUser } from "@/lib/dal/auth";
@@ -6,6 +7,11 @@ import { extensionDiscountConfigured, paymentsMode } from "@/lib/dal/billing";
 import { OFFERS } from "@/lib/offers";
 import { CheckoutForm } from "@/components/CheckoutForm";
 import { IconCheck } from "@/components/icons";
+
+export async function generateMetadata({ params }: LangParams): Promise<Metadata> {
+  const { t } = await pageContext(params);
+  return { title: t.nav.pricing, description: t.pricing.subtitle };
+}
 
 export default async function PricingPage({ params, searchParams }: LangParams & { searchParams: Promise<{ e?: string }> }) {
   const { lang, t } = await pageContext(params);

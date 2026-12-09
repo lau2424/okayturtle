@@ -118,7 +118,7 @@ export const frB: Record<"diving-physics" | "physiology-and-decompression" | "ni
       { type: "p", text: "Effort pendant ou après la plongée, froid, fatigue, déshydratation, âge, surpoids, remontée rapide, profils en yo-yo, plongées successives et multiples jours de plongée, apnée après la plongée, alcool, et le **foramen ovale perméable** (une communication entre les deux oreillettes du cœur, présente chez une partie importante de la population, qui peut laisser passer des bulles vers la circulation artérielle)." },
       { type: "h3", text: "La prévention" },
       { type: "ul", items: [
-        "Respecter la vitesse de remontée (en général **9 à 10 m/min** selon les tables ou ordinateurs, plus lente dans les derniers mètres).",
+        "Respecter la vitesse de remontée (en général **autour de 10 m/min**, selon les tables, l'ordinateur ou l'organisme, plus lente dans les derniers mètres).",
         "Faire un **palier de sécurité** de 3 minutes vers 3 à 5 m, même quand il n'est pas obligatoire.",
         "Faire la plongée la plus profonde en premier, et la plus profonde au début de la plongée.",
         "Garder une marge par rapport aux limites, s'hydrater, éviter l'effort et l'apnée après la plongée.",

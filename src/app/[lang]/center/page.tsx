@@ -123,6 +123,7 @@ export default async function CenterPage({
   const count = (v?: string) => String(Math.max(0, Math.min(10_000, Number(v) || 0)));
   const notice = q.m === "refund-ok"
     ? `${c.refundOk.replace("{n}", count(q.n))}${Number(q.c) > 0 ? ` ${c.refundOkCancelled.replace("{n}", count(q.c))}` : ""}`
+    : q.m === "refund-pending" ? c.refundPending.replace("{n}", count(q.n))
     : null;
   const warn = q.m === "refund-failed" ? c.refundFailed : q.m === "refund-none" ? c.refundNone : null;
   return (
@@ -227,7 +228,7 @@ function CloseCard({ lang, c, error }: { lang: string; c: { closeTitle: string; 
 async function SuspendedRefunds({ lang, c, user, q }: { lang: string; c: Dictionary["center"]; user: CurrentUser; q: { m?: string; n?: string } }) {
   const orders = (await listMyCenterOrders(user)).filter((o) => o.refundable > 0 && o.refundUntil);
   const ok = q.m === "refund-ok" ? c.refundOk.replace("{n}", String(Math.max(0, Math.min(10_000, Number(q.n) || 0)))) : null;
-  const warn = q.m === "refund-failed" ? c.refundFailed : q.m === "refund-none" ? c.refundNone : null;
+  const warn = q.m === "refund-failed" ? c.refundFailed : q.m === "refund-none" ? c.refundNone : q.m === "refund-pending" ? c.refundPending : null;
   if (orders.length === 0 && !ok && !warn) return null;
   return (
     <div className="card stack">

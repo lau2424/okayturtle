@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { appUrl } from "../config";
 import { audit } from "../audit";
@@ -79,6 +79,7 @@ async function handleExpiredLots(): Promise<{ lots: number; cancelled: number }>
  * Rappel, une seule fois, 7 jours après l'envoi d'une invitation toujours en attente, d'un centre toujours validé.
  * Le rappel porte un second jeton : le lien du premier e-mail reste valable. La date d'envoi du rappel est posée
  * avant l'envoi, dans la même requête que le choix : deux passages simultanés n'envoient pas deux rappels.
+ * Elle est retirée si l'envoi échoue, pour un nouvel essai à l'heure suivante.
  */
 async function sendReminders(): Promise<number> {
   const due = await db
@@ -125,8 +126,12 @@ async function sendReminders(): Promise<number> {
     });
   }
   if (messages.length === 0) return 0;
-  // Un rappel qui ne part pas n'est pas retenté : l'invitation reste valable avec le lien du premier e-mail.
   const failed = await sendInvitationEmails(messages.map((m) => m.email));
+  // Un rappel qui n'est pas parti sera retenté au prochain passage : sa marque d'envoi et son jeton sont retirés.
+  const retry = messages.filter((m) => failed.has(m.email.key)).map((m) => m.id);
+  if (retry.length > 0) {
+    await db.update(schema.centerInvitations).set({ reminderSentAt: null, reminderTokenHash: null }).where(inArray(schema.centerInvitations.id, retry));
+  }
   await audit(null, "center.invite.reminders", `n=${messages.length} failed=${failed.size}`);
   return messages.length - failed.size;
 }
@@ -156,6 +161,8 @@ async function sendExpiryAlerts(): Promise<number> {
       sent++;
     } catch {
       await audit(null, "email.failed", "alerte d'expiration de lot");
+      // L'alerte n'est pas partie : la marque est retirée, elle sera retentée au prochain passage.
+      await db.update(schema.centerOrders).set({ expiryAlertSentAt: null }).where(eq(schema.centerOrders.id, lot.id));
     }
   }
   return sent;

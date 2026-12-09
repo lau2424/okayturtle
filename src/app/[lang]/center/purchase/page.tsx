@@ -23,7 +23,7 @@ export default async function CenterPurchasePage({ params, searchParams }: { par
   const tier = row.tier === "instructor" ? t.pricing.instructor : t.pricing.dm;
   const message =
     row.status === "paid" || row.status === "disputed"
-      ? c.returnPaid.replace("{n}", String(row.packSize)).replace("{tier}", tier)
+      ? (row.packSize === 1 ? c.returnPaidOne : c.returnPaid).replace("{n}", String(row.packSize)).replace("{tier}", tier)
       : row.status === "failed" ? c.returnFailed : c.returnPending;
 
   return (

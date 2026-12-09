@@ -5,7 +5,7 @@
 import { and, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "../src/lib/db/schema";
-import { pid } from "./reference-data";
+import { EXAM_DOMAINS, STANDARD_FORMAT_SOURCE, applyStandardFormat, pid } from "./reference-data";
 
 /** Fédérations qui reçoivent des standards de démonstration. Les autres restent « à venir », pour tester les deux cas. */
 export const DEMO_STANDARDS_FEDERATIONS = ["padi", "ssi"] as const;
@@ -58,14 +58,12 @@ export async function addDemoStandards(db: PostgresJsDatabase<typeof schema>, do
       created++;
     }
 
-    // L'examen blanc de démonstration de ces fédérations inclut des standards, pour tester le mélange.
+    // L'examen blanc de ces fédérations inclut des standards, pour tester le mélange.
+    // Seulement sur un format posé par le référentiel : un format réglé dans l'admin n'est pas touché.
     for (const level of scope) {
-      const [format] = await db.select().from(schema.examFormats).where(and(eq(schema.examFormats.levelId, level.id), eq(schema.examFormats.isDemo, true))).limit(1);
+      const [format] = await db.select().from(schema.examFormats).where(and(eq(schema.examFormats.levelId, level.id), eq(schema.examFormats.source, STANDARD_FORMAT_SOURCE))).limit(1);
       if (!format) continue;
-      await db
-        .insert(schema.examFormatDomains)
-        .values({ formatId: format.id, domainId, questionCount: level.tier === "divemaster" ? 2 : 3 })
-        .onConflictDoNothing();
+      await applyStandardFormat(db, level.id, [...EXAM_DOMAINS.map((c) => domainIds.get(c)!), domainId]);
     }
   }
   return created;

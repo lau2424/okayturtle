@@ -11,6 +11,7 @@ export type EntitlementSource = "purchase" | "center" | "admin";
  * Seul point qui ouvre un droit d'accès : achat, accès offert par l'admin, unité d'un centre.
  * À appeler dans une transaction. Le verrou sur la ligne du compte empêche deux ouvertures simultanées
  * de partir de la même date de fin et de perdre des jours.
+ * Un nouveau droit moniteur repousse les jours Divemaster encore à courir : aucun jour payé ne se perd.
  * Retourne null si le droit existe déjà (contrainte unique sur la commande) : l'appel est idempotent.
  */
 export async function openEntitlement(
@@ -45,6 +46,17 @@ export async function openEntitlement(
     })
     .onConflictDoNothing()
     .returning({ id: schema.entitlements.id, endsAt: schema.entitlements.endsAt });
+  if (inserted[0] && input.tier === "instructor") {
+    // Le moniteur couvre le Divemaster : les jours Divemaster qui restaient après le point de départ de ce nouveau
+    // droit (accès Divemaster en cours, ou unité placée après un accès moniteur) seraient avalés par lui.
+    // Ils reculent d'autant, pour rester à courir après le moniteur. revokeEntitlement fait le chemin inverse.
+    const base = new Date(window.endsAt.getTime() - ACCESS_DAYS * 86_400_000);
+    await tx.execute(sql`
+      update entitlements
+      set ends_at = ends_at + make_interval(days => ${ACCESS_DAYS})
+      where user_id = ${input.userId} and tier = 'divemaster' and ends_at > ${base.toISOString()}
+    `);
+  }
   return inserted[0] ?? null;
 }
 

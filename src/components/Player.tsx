@@ -129,7 +129,7 @@ export function Player({ view, lang, l }: { view: QuestionView; lang: string; l:
         </p>
         {isExam && view.remainingSeconds !== null && <Timer seconds={view.remainingSeconds} label={l.timeLeft} onExpire={() => router.replace(resultUrl)} />}
       </div>
-      <progress className="bar" max={view.total} value={isExam ? view.answeredCount : view.number - (locked ? 0 : 1)} />
+      <progress className="bar" max={view.total} value={isExam ? view.answeredCount + (saved && !view.selectedId ? 1 : 0) : view.number - (locked ? 0 : 1)} />
 
       <div className="card stack">
         {view.isMock && <p><span className="tag tag-peach">{l.demo}</span></p>}

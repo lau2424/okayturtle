@@ -254,6 +254,8 @@ export const centerOrders = pgTable(
     unitsRefunding: integer("units_refunding").notNull().default(0),
     unitsRefunded: integer("units_refunded").notNull().default(0),
     amountRefundedCents: integer("amount_refunded_cents").notNull().default(0),
+    // Date Stripe du dernier remboursement échoué : un « charge.refunded » émis avant elle et livré en retard est ignoré.
+    refundFailedAt: ts("refund_failed_at"),
     expiryAlertSentAt: ts("expiry_alert_sent_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },

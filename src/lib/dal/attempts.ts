@@ -7,7 +7,7 @@ import { rateLimit } from "../ratelimit";
 import { audit } from "../audit";
 import { MAX_ATTEMPTS_PER_HOUR, MAX_QUESTIONS_PER_DAY, freeQuota, isAllowedSessionSize, isProd } from "../config";
 import type { CurrentUser } from "./auth";
-import { covers, freeRemaining, getAccess } from "./access";
+import { covers, freeAnswered, freeRemaining, getAccess } from "./access";
 import { STANDARDS_DOMAIN, getLevelSummary, type Tier } from "./catalog";
 import { percent } from "../scoring";
 
@@ -244,7 +244,11 @@ async function ownAttempt(user: CurrentUser, attemptPublicId: string) {
   return attempt ?? null;
 }
 
-/** Clôture : calcule la correction côté serveur. Les questions retirées sont neutralisées. */
+/**
+ * Clôture : calcule la correction côté serveur. Les questions retirées sont neutralisées.
+ * Examen : une question sans réponse compte comme fausse. Entraînement : elle ne compte pas, la séance vaut
+ * pour les questions répondues (même règle que le ménage des séances abandonnées et que getResult).
+ */
 async function finalize(attemptId: number): Promise<void> {
   await db.execute(sql`
     update attempt_questions aq
@@ -263,6 +267,7 @@ async function finalize(attemptId: number): Promise<void> {
           select count(*) from attempt_questions aq
           join questions q on q.id = aq.question_id
           where aq.attempt_id = a.id and q.status <> 'retired'
+            and (a.kind = 'exam' or aq.answer_choice_id is not null)
         )
     where a.id = ${attemptId} and a.finished_at is null
   `);
@@ -482,15 +487,7 @@ export async function submitAnswer(
   const outcome = await db.transaction(async (tx) => {
     if (!paid && aq.answerChoiceId === null) {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext((select email_canonical from users where id = ${user.id})))`);
-      const [used] = await tx.execute<{ n: number }>(sql`
-        select count(*)::int as n
-        from attempt_questions q
-        join attempts a on a.id = q.attempt_id
-        join users u on u.id = a.user_id
-        where q.answer_choice_id is not null
-          and u.email_canonical = (select email_canonical from users where id = ${user.id})
-      `);
-      if (Number(used?.n ?? 0) >= freeQuota()) return "quota" as const;
+      if ((await freeAnswered(user.id, tx)) >= freeQuota()) return "quota" as const;
     }
     const updated = await tx
       .update(schema.attemptQuestions)
@@ -528,6 +525,8 @@ export async function finishAttempt(user: CurrentUser, attemptPublicId: string):
 }
 
 export type ResultView = {
+  /** Fédération du niveau préparé : sert à nommer le thème « Standards » comme au tableau de bord. */
+  federationName: string;
   attemptId: string;
   kind: AttemptKind;
   correct: number;
@@ -573,6 +572,8 @@ export async function getResult(user: CurrentUser, attemptPublicId: string, loca
   let total = 0;
 
   for (const r of rows) {
+    // Entraînement arrêté en route : les questions jamais vues ne sont ni comptées ni listées.
+    if (attempt.kind !== "exam" && r.aq.answerChoiceId === null) continue;
     const retired = r.status === "retired";
     const texts = textMap.get(r.aq.variantId);
     const ids = choiceMap.get(r.aq.variantId);
@@ -602,7 +603,14 @@ export async function getResult(user: CurrentUser, attemptPublicId: string, loca
   }
 
   const pct = percent(correct, total);
+  const [fed] = await db
+    .select({ name: schema.federations.name })
+    .from(schema.levels)
+    .innerJoin(schema.federations, eq(schema.federations.id, schema.levels.federationId))
+    .where(eq(schema.levels.id, attempt.levelId))
+    .limit(1);
   return {
+    federationName: fed?.name ?? "",
     attemptId: attempt.publicId,
     kind: attempt.kind as AttemptKind,
     correct,

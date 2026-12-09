@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { pageContext, type LangParams } from "@/lib/page";
 import { listFederations } from "@/lib/dal/catalog";
 import { IconArrow } from "@/components/icons";
+
+export async function generateMetadata({ params }: LangParams): Promise<Metadata> {
+  const { t } = await pageContext(params);
+  return { title: t.start.fedTitle, description: t.start.fedHint };
+}
 
 export default async function StartPage({ params }: LangParams) {
   const { lang, t } = await pageContext(params);

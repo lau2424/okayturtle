@@ -139,7 +139,7 @@ export const enA: Record<"study-method" | "federations-compared" | "recreational
       ] },
       { type: "p", text: "Other agencies' certifications receive **equivalences** listed in an annex to the Sports Code. A PADI or SSI diver can therefore dive with a French club, with the aptitudes matching their card and experience." },
       { type: "h3", text: "Instructor qualifications" },
-      { type: "p", text: "The Code ranks instructors by teaching levels, **E1 to E4**, which set the depth to which they can teach. On the volunteer side: the Initiateur (E2) teaches in the shallowest zone, the **MF1 (E3) to 40 m**, the **MF2 (E4) to 60 m**. On the professional side: the **BPJEPS** in scuba diving generally corresponds to E3, the **DEJEPS** to E4, and the DESJEPS to the highest level." },
+      { type: "p", text: "The Code ranks instructors by teaching levels, **E1 to E4**, which set the depth to which they can teach. On the volunteer side: the Initiateur (E1, or E2 when also a Guide de palanquée) teaches in the shallowest zone, the **MF1 (E3) to 40 m**, the **MF2 (E4) to 60 m**. On the professional side: the **BPJEPS** in scuba diving generally corresponds to E3, the **DEJEPS** to E4, and the DESJEPS to the highest level." },
       { type: "tip", title: "What surprises foreign instructors", text: "Teaching diving for pay in France requires a state diploma (BPJEPS, DEJEPS…) or a qualification recognised by the authorities. A PADI or SSI instructor from abroad can't simply set up and charge for courses: they must get their qualification recognised or take the French diploma. Check before signing a contract." },
 
       { type: "h2", text: "Summary table" },
@@ -192,7 +192,7 @@ export const enA: Record<"study-method" | "federations-compared" | "recreational
       { type: "h3", text: "2. Several gases" },
       { type: "ul", items: [
         "**Bottom gas**: air, nitrox or trimix depending on depth.",
-        "**Deco gases**, rich in oxygen, to speed up nitrogen off-gassing: for example EAN50 from 21 m and pure oxygen at 6 m (a PO2 of 1.6 bar in both cases).",
+        "**Deco gases**, rich in oxygen, to speed up nitrogen off-gassing: for example EAN50 from 21 m and pure oxygen at 6 m (a PO2 close to 1.6 bar in both cases).",
         "**Trimix** (oxygen, helium, nitrogen) beyond 40 to 60 m: helium replaces part of the nitrogen, reducing **narcosis** and **gas density**, hence breathing effort. An equivalent narcotic depth (END) is calculated to choose the helium fraction.",
         "**Hypoxic mixes** (under 21% oxygen) for very deep dives, which aren't breathable at the surface: a travel gas is needed for the descent.",
       ] },
@@ -225,7 +225,7 @@ export const enA: Record<"study-method" | "federations-compared" | "recreational
 
       { type: "h2", text: "Should you aim for tec?" },
       { type: "p", text: "It's not a required step: many professionals spend their whole career in recreational diving, which is where most of the work is. But tec opens sites you can't reach otherwise, and it makes you a better diver: buoyancy, trim, stress management, planning. If you're thinking about it, the best preparation is solid theory (partial pressures, decompression, gas management): exactly what you work on while preparing your Divemaster or instructor exam." },
-      { type: "cta", title: "Sharpen your decompression theory", text: "Run a quick review on decompression or gases: 6 questions, each one explained." },
+      { type: "cta", title: "Sharpen your decompression theory", text: "Run a quick review on decompression or physics: 6 questions, each one explained." },
     ],
   },
 
@@ -260,9 +260,9 @@ export const enA: Record<"study-method" | "federations-compared" | "recreational
       { type: "h2", text: "FFESSM Guide de palanquée (Level 4)" },
       { type: "p", text: "A demanding level, considered one of the most complete among dive leader levels." },
       { type: "ul", items: [
-        "**Prerequisites**: 18 years old, Level 3, the federation's first aid qualification (RIFAP), a licence and a medical certificate. Solid autonomous experience is strongly recommended.",
+        "**Prerequisites**: at least 17 on exam day (18 to lead dives), Level 3, the federation's first aid qualification (RIFAP), a licence and a medical certificate. Solid autonomous experience is strongly recommended.",
         "**Privileges**: lead a dive team on exploration dives to 40 m, and dive autonomously to 60 m. Combined with the Initiateur qualification, they can also teach in the shallow zone.",
-        "**Assessments**: fitness (swim, breath-hold, manikin tow), leading a dive team, rescue, and **written theory papers**: physics, physiology and accidents, decompression with MN90 tables and computers, equipment, regulations, environment. Each paper is graded, and some can be eliminatory under the current rules.",
+        "**Assessments**: fitness (swim, breath-hold, manikin tow), leading a dive team, rescue, and **theory papers**: three written (desaturation; anatomy, physiology and diving pathophysiology; regulations) and one oral on equipment. Each paper is graded, and some can be eliminatory under the current rules.",
         "**Format**: often an exam run by the regional technical committee, after training in a club or on a course.",
       ] },
       { type: "h2", text: "BSAC Dive Leader and CMAS Three Star" },
@@ -318,8 +318,8 @@ export const enA: Record<"study-method" | "federations-compared" | "recreational
       { type: "h2", text: "In France: two routes, volunteer or professional" },
       { type: "h3", text: "The volunteer federal route: Initiateur, MF1, MF2" },
       { type: "ul", items: [
-        "**The Initiateur (E2)** is the first step: they teach in the shallow zone, often in the pool and at the start of courses.",
-        "**The MF1 (Moniteur fédéral 1er degré, E3)** teaches to 40 m and can act as dive director. Usual prerequisites: 18 years old, Guide de palanquée, Initiateur, first aid (RIFAP), licence and medical certificate.",
+        "**The Initiateur (E1, then E2 once also a Guide de palanquée)** is the first step: they teach in the shallow zone, often in the pool and at the start of courses.",
+        "**The MF1 (Moniteur fédéral 1er degré, E3)** teaches to 40 m and can act as dive director. Usual prerequisites: 18 years old, Guide de palanquée, first aid (RIFAP), licence and medical certificate, plus a coastal boat licence for the exam. The Initiateur is not required, but it opens a lighter route.",
         "**How the MF1 works**: an initial course, then a **teaching internship** (often several months in a club, mentored by experienced instructors), and finally the exam. It assesses practical teaching (open water sessions), theory teaching (classroom lessons), regulations, dive organisation and equipment.",
         "**The MF2 (E4)** teaches to 60 m and trains future instructors.",
         "**An important limit**: MF1 and MF2 teach **as volunteers**. They can't be paid to teach.",

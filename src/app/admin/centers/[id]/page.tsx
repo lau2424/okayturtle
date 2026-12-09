@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCenterDetail, MAX_GIFT_UNITS } from "@/lib/dal/admin-centers";
 import type { CenterStatus } from "@/lib/dal/centers";
-import { decideCenterAction, giftUnitsAction, restoreLotAction } from "../../actions";
+import { decideCenterAction, giftUnitsAction, releaseRefundAction, restoreLotAction } from "../../actions";
 import { LocalTime } from "@/components/LocalTime";
 
 const STATUS: Record<CenterStatus, string> = { pending: "À valider", approved: "Validé", refused: "Refusé", suspended: "Suspendu", closed: "Fermé" };
@@ -45,6 +45,8 @@ export default async function CenterDetailPage({ params, searchParams }: { param
       {m === "gift-ok" && <p className="notice" role="status">Unités offertes ajoutées au stock.</p>}
       {m === "gift-failed" && <p className="notice notice-warn" role="alert">Unités non ajoutées : centre ni validé ni suspendu, ou saisie incomplète.</p>}
       {m === "restore-ok" && <p className="notice" role="status">Lot rétabli : ses unités restantes sont revenues au stock. Le centre reste suspendu tant que tu ne le réactives pas.</p>}
+      {m === "release-ok" && <p className="notice" role="status">Unités en cours de remboursement rendues au stock.</p>}
+      {m === "release-failed" && <p className="notice notice-warn" role="alert">Ce lot n&apos;a plus d&apos;unité en cours de remboursement.</p>}
       {m === "restore-failed" && <p className="notice notice-warn" role="alert">Ce lot n&apos;est plus contesté.</p>}
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -106,6 +108,13 @@ export default async function CenterDetailPage({ params, searchParams }: { param
                       <input type="hidden" name="center" value={c.publicId} />
                       <input type="hidden" name="lot" value={l.publicId} />
                       <button className="btn btn-light btn-sm" type="submit">Rétablir (contestation gagnée)</button>
+                    </form>
+                  )}
+                  {l.refunding > 0 && (
+                    <form action={releaseRefundAction}>
+                      <input type="hidden" name="center" value={c.publicId} />
+                      <input type="hidden" name="lot" value={l.publicId} />
+                      <button className="btn btn-light btn-sm" type="submit" title="Seulement après avoir vérifié dans Stripe qu'aucun remboursement n'a été fait">Rendre les {l.refunding} en cours au stock</button>
                     </form>
                   )}
                 </td>

@@ -28,17 +28,21 @@ export function covers(access: Access, levelTier: Tier): boolean {
 }
 
 /**
- * Questions gratuites restantes. Le quota porte sur les questions auxquelles le candidat a répondu,
+ * Questions gratuites déjà utilisées. Le quota porte sur les questions auxquelles le candidat a répondu,
  * et il est partagé entre les comptes dont l'adresse canonique est la même (alias).
+ * Les réponses d'un compte supprimé comptent aussi : la suppression garde l'empreinte de l'adresse canonique
+ * (« deleted:<sha256> », voir deleteAccountAction), pour que supprimer puis recréer un compte ne rejoue pas l'essai.
+ * `runner` : la transaction en cours, quand le compte se fait sous verrou (submitAnswer).
  */
-export async function freeAnswered(userId: number): Promise<number> {
-  const rows = await db.execute<{ n: number }>(sql`
+export async function freeAnswered(userId: number, runner: Pick<typeof db, "execute"> = db): Promise<number> {
+  const rows = await runner.execute<{ n: number }>(sql`
     select count(*)::int as n
     from attempt_questions aq
     join attempts a on a.id = aq.attempt_id
     join users u on u.id = a.user_id
+    cross join (select email_canonical as c from users where id = ${userId}) me
     where aq.answer_choice_id is not null
-      and u.email_canonical = (select email_canonical from users where id = ${userId})
+      and u.email_canonical in (me.c, 'deleted:' || encode(sha256(convert_to(me.c, 'UTF8')), 'hex'))
   `);
   return Number(rows[0]?.n ?? 0);
 }

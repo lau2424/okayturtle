@@ -19,7 +19,7 @@ export default async function Home({ params }: LangParams) {
     <>
       <section className="shell grid gap-8 md:grid-cols-[1.25fr_1fr] items-center pt-6 pb-10">
         <div className="stack">
-          <p><span className="tag tag-orange">Divemaster · Instructor</span></p>
+          <p><span className="tag tag-orange">{t.pricing.dm} · {t.pricing.instructor}</span></p>
           <h1>{t.home.title}</h1>
           <p className="text-xl max-w-xl">{t.home.subtitle}</p>
           <div className="flex flex-wrap gap-3 pt-2">

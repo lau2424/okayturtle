@@ -2,11 +2,13 @@
 // Lancer : npm run test:smoke
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../src/lib/db";
-import { newPublicId } from "../src/lib/ids";
+import { hashToken, newPublicId } from "../src/lib/ids";
 import { canonicalEmail } from "../src/lib/config";
+import { EXAM_MINUTES, EXAM_QUESTIONS } from "../src/lib/exam-format";
 import { runMaintenance } from "../src/lib/maintenance";
 import type { CurrentUser } from "../src/lib/dal/auth";
-import { getQuestionView, getResult, startExam, startPractice, submitAnswer, finishAttempt, getDashboardStats } from "../src/lib/dal/attempts";
+import { getQuestionView, getResult, startExam, startPractice, submitAnswer, finishAttempt, getDashboardStats, listHistory } from "../src/lib/dal/attempts";
+import { openEntitlement, revokeEntitlement } from "../src/lib/dal/entitlements";
 import { covers, freeRemaining, getAccess } from "../src/lib/dal/access";
 import { createCheckout, handleStripeEvent } from "../src/lib/dal/billing";
 import { createReport } from "../src/lib/dal/reports";
@@ -193,7 +195,7 @@ async function main() {
   check("examen blanc créé", exam.ok);
   if (exam.ok) {
     const ev = await getQuestionView(alice, exam.publicId, 1, "fr");
-    check("examen : échéance fixée par le serveur", !!ev && "stem" in ev && ev.remainingSeconds !== null && ev.remainingSeconds > 0 && ev.remainingSeconds <= 15 * 60 && ev.total === 14, ev && "stem" in ev ? `total=${ev.total}` : "");
+    check("examen : échéance fixée par le serveur", !!ev && "stem" in ev && ev.remainingSeconds !== null && ev.remainingSeconds > 0 && ev.remainingSeconds <= EXAM_MINUTES * 60 && ev.total === EXAM_QUESTIONS, ev && "stem" in ev ? `total=${ev.total}` : "");
     if (ev && "stem" in ev) {
       const ea = await submitAnswer(alice, { attemptPublicId: exam.publicId, position: 1, choicePublicId: ev.choices[0].id, locale: "fr" });
       check("examen : aucune correction renvoyée pendant l'épreuve", ea.ok && ea.correction === null);
@@ -225,6 +227,72 @@ async function main() {
   const stats = await getDashboardStats(alice, alice.levelId!);
   check("statistiques par domaine", stats.byDomain.length > 0 && stats.readiness !== null);
 
+  // --- Corrections de l'audit du 2026-12-09 ---
+  await db.execute(sql`delete from rate_limits where key like 'attempt:create:%' or key like 'answer:%'`);
+  const answerSome = async (u: CurrentUser, attemptId: string, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const v = await getQuestionView(u, attemptId, null, "fr");
+      if (!v || !("stem" in v)) return i;
+      const r = await submitAnswer(u, { attemptPublicId: attemptId, position: v.position, choicePublicId: v.choices[0].id, locale: "fr" });
+      if (!r.ok) return i;
+    }
+    return n;
+  };
+
+  // Essai gratuit : supprimer puis recréer le compte ne le rejoue pas.
+  const carol = await makeUser("carol@smoke.test");
+  const cp = await startPractice(carol, { size: 20, domainCode: null, mistakes: false, locale: "fr" });
+  if (cp.ok) await answerSome(carol, cp.publicId, 20);
+  check("audit : quota gratuit épuisé", (await freeRemaining(carol.id)) === 0);
+  // Même écriture que deleteAccountAction.
+  await db.update(schema.users).set({ email: `deleted-${carol.publicId}@invalid`, emailCanonical: `deleted:${hashToken(canonicalEmail(carol.email))}`, blocked: true, levelId: null }).where(eq(schema.users.id, carol.id));
+  const carol2 = await makeUser("carol@smoke.test");
+  check("audit : compte recréé avec la même adresse, essai non rejoué", (await freeRemaining(carol2.id)) === 0, `restant=${await freeRemaining(carol2.id)}`);
+  const carolAlias = await makeUser("carol+bis@smoke.test");
+  check("audit : alias de l'adresse supprimée, essai non rejoué", (await freeRemaining(carolAlias.id)) === 0);
+  check("audit : une autre adresse garde son essai", (await freeRemaining((await makeUser("dave@smoke.test")).id)) > 0);
+
+  // Entraînement arrêté en route : même score dans l'historique et sur la page de résultat.
+  const dave = await makeUser("dave@smoke.test");
+  await db.transaction((tx) => openEntitlement(tx, { userId: dave.id, tier: "divemaster", source: "admin" }));
+  const dp = await startPractice(dave, { size: 20, domainCode: null, mistakes: false, locale: "fr" });
+  if (dp.ok) {
+    await answerSome(dave, dp.publicId, 5);
+    await db.execute(sql`update attempts set started_at = now() - interval '2 days' where public_id = ${dp.publicId}`);
+    await db.execute(sql`delete from rate_limits where key = 'maintenance'`);
+    await runMaintenance();
+    const h = (await listHistory(dave)).find((x) => x.attemptId === dp.publicId);
+    const r = await getResult(dave, dp.publicId, "fr");
+    check("audit : séance abandonnée, historique et résultat d'accord sur 5 questions", !!h && !!r && r !== "open" && h.total === 5 && r.total === 5 && r.items.length === 5 && h.correct === r.correct, `${h?.correct}/${h?.total} · ${r && r !== "open" ? `${r.correct}/${r.total}` : r}`);
+  }
+  const dp2 = await startPractice(dave, { size: 20, domainCode: null, mistakes: false, locale: "fr" });
+  if (dp2.ok) {
+    await answerSome(dave, dp2.publicId, 2);
+    await finishAttempt(dave, dp2.publicId);
+    const h = (await listHistory(dave)).find((x) => x.attemptId === dp2.publicId);
+    check("audit : entraînement clos à la main, seules les 2 réponses comptent", h?.total === 2, `total=${h?.total}`);
+  }
+
+  // Droits : un nouveau droit moniteur ne recouvre plus les jours Divemaster encore à courir.
+  const days = (d: Date) => Math.round((d.getTime() - Date.now()) / 86_400_000);
+  const ends = async (userId: number) => (await db.select().from(schema.entitlements).where(eq(schema.entitlements.userId, userId))).map((e) => `${e.tier}:${days(e.endsAt)}`).sort().join(" ");
+  const erin = await makeUser("erin@smoke.test");
+  const grant = (tier: "divemaster" | "instructor") => db.transaction((tx) => openEntitlement(tx, { userId: erin.id, tier, source: "admin" }));
+  await grant("instructor");
+  await grant("divemaster");
+  check("audit : Divemaster placé après le moniteur", (await ends(erin.id)) === "divemaster:60 instructor:30", await ends(erin.id));
+  const ext = await grant("instructor");
+  check("audit : prolongation moniteur, le Divemaster recule au lieu d'être recouvert", (await ends(erin.id)) === "divemaster:90 instructor:30 instructor:60", await ends(erin.id));
+  // Retirer la prolongation ramène le Divemaster où il était.
+  await db.transaction((tx) => revokeEntitlement(tx, ext!.id));
+  check("audit : prolongation retirée, le Divemaster revient", (await ends(erin.id)) === "divemaster:60 instructor:30", await ends(erin.id));
+  await db.delete(schema.entitlements).where(eq(schema.entitlements.userId, erin.id));
+  await grant("divemaster");
+  await grant("instructor");
+  check("audit : Divemaster en cours puis moniteur, les jours Divemaster suivent le moniteur", (await ends(erin.id)) === "divemaster:60 instructor:30", await ends(erin.id));
+
+  for (const e of ["carol@smoke.test", "carol+bis@smoke.test", "dave@smoke.test", "erin@smoke.test"]) await removeUser(e);
+  await db.delete(schema.users).where(eq(schema.users.id, carol.id));
   await removeUser("alice@smoke.test");
   await removeUser("alice+2@smoke.test");
   await removeUser("bob@smoke.test");

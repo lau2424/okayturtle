@@ -19,7 +19,7 @@ export default async function ReturnPage({ params, searchParams }: { params: Pro
       <div className="card card-sky stack text-center">
         <Turtle mood={status === "paid" ? "happy" : "think"} className="w-36 mx-auto bob" />
         <h1 className="text-3xl">{t.checkout.returnTitle}</h1>
-        <p>{status === "paid" ? t.checkout.active : status === "failed" ? t.errors.generic : t.checkout.pending}</p>
+        <p>{status === "pending" ? t.checkout.pending : t.checkout[status === "paid" ? "active" : status]}</p>
         <div className="flex flex-wrap justify-center gap-3">
           {status === "pending" && <Link className="btn btn-light" href={`/${lang}/checkout/return?order=${order}`}>{t.checkout.refresh}</Link>}
           <Link className="btn btn-primary" href={`/${lang}/dashboard`}>{t.checkout.goDash}</Link>

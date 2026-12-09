@@ -27,7 +27,15 @@ export function dirOf(locale: Locale): "ltr" | "rtl" {
   return rtlLocales.includes(locale) ? "rtl" : "ltr";
 }
 
-/** Choisit la langue à partir de l'en-tête Accept-Language. */
+/** Langue réellement affichée : celle de l'URL si son interface est traduite, l'anglais sinon. */
+export function uiLocale(locale: Locale): Locale {
+  return translatedLocales.includes(locale) ? locale : defaultLocale;
+}
+
+/**
+ * Choisit la langue à partir de l'en-tête Accept-Language, parmi les langues dont l'interface est traduite :
+ * un navigateur en espagnol arrive sur /en, pas sur une page /es affichée en anglais.
+ */
 export function pickLocale(header: string | null): Locale {
   if (!header) return defaultLocale;
   const wanted = header
@@ -39,7 +47,7 @@ export function pickLocale(header: string | null): Locale {
     .sort((a, b) => b.q - a.q);
   for (const { tag } of wanted) {
     const base = tag.split("-")[0];
-    if (isLocale(base)) return base;
+    if (isLocale(base) && translatedLocales.includes(base)) return base;
   }
   return defaultLocale;
 }

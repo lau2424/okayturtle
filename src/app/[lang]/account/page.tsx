@@ -9,6 +9,7 @@ import { DeleteForm, PreferencesForm } from "@/components/AccountForms";
 import { ProfileForm } from "@/components/ProfileForm";
 import { getProfile, profileLabels } from "@/lib/dal/profile";
 import { countryOptions } from "@/lib/profile";
+import { fill } from "@/lib/fill";
 import { getMyCenter } from "@/lib/dal/centers";
 
 export default async function AccountPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ saved?: string }> }) {
@@ -44,7 +45,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                     ? t.account.period.replace("{tier}", tierName(p.tier)).replace("{start}", formatDate(p.startsAt, lang)).replace("{end}", formatDate(p.endsAt, lang))
                     : `${t.account.until.replace("{tier}", tierName(p.tier))} ${formatDate(p.endsAt, lang)}`}
                   {p.upcoming && <span className="tag tag-sky ms-2">{t.account.upcoming}</span>}
-                  {p.centerName && <span className="block text-sm muted">{t.account.offeredBy.replace("{center}", p.centerName)}</span>}
+                  {p.centerName && <span className="block text-sm muted">{fill(t.account.offeredBy, { center: p.centerName })}</span>}
                 </li>
               ))}
               <li><Link className="link" href={`/${lang}/pricing`}>{t.nav.pricing}</Link></li>
@@ -59,7 +60,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           <ul className="stack">
             {myCenters.map((mc) => (
               <li key={mc.centerPublicId} className="flex flex-wrap items-center justify-between gap-2">
-                <span>{(mc.sharing ? t.account.sharing : t.account.notSharing).replace("{center}", mc.name)}</span>
+                <span>{fill(mc.sharing ? t.account.sharing : t.account.notSharing, { center: mc.name })}</span>
                 <form action={shareAction}>
                   <input type="hidden" name="lang" value={lang} />
                   <input type="hidden" name="center" value={mc.centerPublicId} />

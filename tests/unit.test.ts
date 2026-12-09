@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { isPassed, percent } from "../src/lib/scoring";
-import { dirOf, isLocale, pickLocale } from "../src/lib/i18n/config";
+import { fill } from "../src/lib/fill";
+import { EXAM_QUESTIONS, splitExamQuestions } from "../src/lib/exam-format";
+import { dirOf, isLocale, pickLocale, uiLocale } from "../src/lib/i18n/config";
 import { canonicalEmail } from "../src/lib/canonical-email";
 import { effectiveStart, newAccessWindow } from "../src/lib/access-window";
 import { parseInviteList } from "../src/lib/invite-list";
@@ -22,11 +24,32 @@ describe("score", () => {
   });
 });
 
+describe("format de l'examen blanc", () => {
+  it("fait 50 questions, à parts égales entre les domaines", () => {
+    expect(EXAM_QUESTIONS).toBe(50);
+    expect(splitExamQuestions(6)).toEqual([9, 9, 8, 8, 8, 8]);
+    expect(splitExamQuestions(7)).toEqual([8, 7, 7, 7, 7, 7, 7]);
+    for (const n of [1, 5, 6, 7, 10]) expect(splitExamQuestions(n).reduce((a, b) => a + b, 0)).toBe(50);
+    expect(splitExamQuestions(0)).toEqual([]);
+  });
+});
+
+describe("remplissage des textes", () => {
+  it("n'interprète jamais la valeur insérée", () => {
+    expect(fill("Centre {center} : {n} accès", { center: "Blue $& Sea $' {n}", n: 3 })).toBe("Centre Blue $& Sea $' {n} : 3 accès");
+    expect(fill("{inconnu} reste", {})).toBe("{inconnu} reste");
+  });
+});
+
 describe("langues", () => {
-  it("choisit la langue du navigateur parmi les onze", () => {
+  it("choisit la langue du navigateur parmi les langues traduites", () => {
     expect(pickLocale("fr-FR,fr;q=0.9,en;q=0.8")).toBe("fr");
     expect(pickLocale("sv-SE,sv;q=0.9")).toBe("en");
-    expect(pickLocale("en;q=0.5,ar;q=0.9")).toBe("ar");
+    // L'arabe n'a pas encore d'interface : on n'y envoie personne d'office, la langue traduite suivante l'emporte.
+    expect(pickLocale("en;q=0.5,ar;q=0.9")).toBe("en");
+    expect(pickLocale("es-ES,es;q=0.9,fr;q=0.8")).toBe("fr");
+    expect(uiLocale("ar")).toBe("en");
+    expect(uiLocale("fr")).toBe("fr");
     expect(pickLocale(null)).toBe("en");
   });
   it("rejette une langue inconnue et marque l'arabe de droite à gauche", () => {

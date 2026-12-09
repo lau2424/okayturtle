@@ -9,7 +9,7 @@ import { requireAdmin } from "@/lib/dal/auth";
 import {
   applyReportProposal, grantAccess, resolveReport, saveFormat, saveQuestionMeta, saveQuestionText, setCorrectChoice, setQuestionStatus, setUserBlocked,
 } from "@/lib/dal/admin";
-import { MAX_GIFT_UNITS, decideCenter, giftUnits, restoreLot } from "@/lib/dal/admin-centers";
+import { MAX_GIFT_UNITS, decideCenter, giftUnits, releaseRefund, restoreLot } from "@/lib/dal/admin-centers";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{16,32}$/);
 
@@ -177,4 +177,12 @@ export async function restoreLotAction(formData: FormData) {
   const input = z.object({ center: id, lot: id }).safeParse({ center: formData.get("center"), lot: formData.get("lot") });
   const ok = input.success && (await restoreLot(input.data.lot));
   redirect(input.success ? `/admin/centers/${input.data.center}?m=${ok ? "restore-ok" : "restore-failed"}` : "/admin/centers");
+}
+
+/** Remboursement resté sans réponse de Stripe : les unités « en cours de remboursement » reviennent au stock. */
+export async function releaseRefundAction(formData: FormData) {
+  await requireAdmin();
+  const input = z.object({ center: id, lot: id }).safeParse({ center: formData.get("center"), lot: formData.get("lot") });
+  const ok = input.success && (await releaseRefund(input.data.lot));
+  redirect(input.success ? `/admin/centers/${input.data.center}?m=${ok ? "release-ok" : "release-failed"}` : "/admin/centers");
 }

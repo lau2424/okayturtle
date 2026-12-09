@@ -44,15 +44,15 @@ Chaque document sépare trois choses :
 
 ## État du code
 
-Premier développement livré le 2026-12-08, avec des **données de démonstration** (36 questions fictives en anglais et en français, formats d'examen fictifs). Voir le `README.md` à la racine pour lancer le site.
+Premier développement livré le 2026-12-08, avec des **données de démonstration** (72 questions fictives en anglais et en français). Depuis le 2026-12-09, l'examen blanc a un format décidé : 50 questions, 60 minutes, seuil 75 %. Voir le `README.md` à la racine pour lancer le site.
 
 | Fait | Pas encore fait |
 |---|---|
 | Parcours candidat complet : accueil, fédération, niveau, compte, séances, examen blanc, résultats, historique, statistiques, erreurs | Interface traduite dans neuf langues (repli sur l'anglais) |
-| Lien magique, session unique, quota gratuit | Récapitulatif partageable, export des données |
+| Lien magique, session unique, quota gratuit, export des données | Récapitulatif partageable |
 | Paiement Stripe et webhook (testés par simulation, pas avec un vrai compte) | Prix de prolongation, e-mails de rappel de fin d'accès |
-| Signalements et panneau d'admin | Alerte e-mail de connexion admin |
-| Onze langues dans l'URL, arabe de droite à gauche, métrique et impérial | Sauvegardes, durcissement du VPS |
+| Signalements, panneau d'admin, alerte e-mail de connexion admin | |
+| Onze langues dans l'URL (les neuf non traduites affichent l'anglais, de gauche à droite, sans indexation), métrique et impérial, script de sauvegarde | Planification des sauvegardes, durcissement du VPS |
 | En-têtes de sécurité, CSP avec nonce, limitation de fréquence | Chaîne de production des vraies questions |
 | Image Docker de production | Backlog et sprints (phase 3) |
 

@@ -182,21 +182,38 @@ export async function saveQuestionMeta(input: {
   await audit(admin.id, "question.meta.saved", input.questionPublicId);
 }
 
-/** Change la bonne réponse d'une variante. La question repasse en brouillon : elle doit être revalidée. */
+/**
+ * Change la bonne réponse d'une variante. La question repasse en brouillon : elle doit être revalidée.
+ * Les réponses déjà données à cette variante sont recorrigées, et les scores des séances terminées recalculés.
+ */
 export async function setCorrectChoice(questionPublicId: string, choicePublicId: string) {
   const admin = await requireAdmin();
   const [row] = await db
-    .select({ choiceId: schema.choices.id, variantId: schema.choices.variantId, questionId: schema.questions.id, version: schema.questions.version })
+    .select({ choiceId: schema.choices.id, alreadyCorrect: schema.choices.correct, variantId: schema.choices.variantId, questionId: schema.questions.id, version: schema.questions.version })
     .from(schema.choices)
     .innerJoin(schema.questionVariants, eq(schema.questionVariants.id, schema.choices.variantId))
     .innerJoin(schema.questions, eq(schema.questions.id, schema.questionVariants.questionId))
     .where(and(eq(schema.choices.publicId, choicePublicId), eq(schema.questions.publicId, questionPublicId)))
     .limit(1);
-  if (!row) return;
+  // Même réponse qu'avant : rien ne change, la question ne repasse pas en brouillon pour rien.
+  if (!row || row.alreadyCorrect) return;
   await db.transaction(async (tx) => {
     await tx.update(schema.choices).set({ correct: false }).where(eq(schema.choices.variantId, row.variantId));
     await tx.update(schema.choices).set({ correct: true }).where(eq(schema.choices.id, row.choiceId));
     await tx.update(schema.questions).set({ status: "draft", version: row.version + 1 }).where(eq(schema.questions.id, row.questionId));
+    // Les réponses déjà corrigées suivent la nouvelle bonne réponse : sans cela la page de résultat montrerait
+    // la réponse du candidat comme bonne avec le verdict « incorrect », et ses scores resteraient faux.
+    await tx.execute(sql`
+      update attempt_questions set is_correct = (answer_choice_id = ${row.choiceId})
+      where variant_id = ${row.variantId} and is_correct is not null and answer_choice_id is not null
+    `);
+    await tx.execute(sql`
+      update attempts a
+      set correct_count = (select count(*) from attempt_questions aq join questions q on q.id = aq.question_id
+                           where aq.attempt_id = a.id and aq.is_correct = true and q.status <> 'retired')
+      where a.finished_at is not null
+        and exists (select 1 from attempt_questions aq where aq.attempt_id = a.id and aq.variant_id = ${row.variantId})
+    `);
   });
   await audit(admin.id, "question.correct.changed", questionPublicId);
 }
@@ -294,6 +311,11 @@ export async function saveFormat(input: {
   await audit(admin.id, "format.saved", input.levelPublicId);
 }
 
+/** Compte supprimé par son titulaire : adresse remplacée par « deleted-<id>@invalid » (deleteAccountAction). */
+export function isDeletedAccount(email: string): boolean {
+  return email.startsWith("deleted-") && email.endsWith("@invalid");
+}
+
 export async function listUsers(search: string) {
   await requireAdmin();
   const like = `%${search.toLowerCase().replace(/[%_]/g, "")}%`;
@@ -316,7 +338,7 @@ export async function listUsers(search: string) {
     limit 200
   `);
   return rows.map((r) => ({
-    publicId: r.public_id, email: r.email, role: r.role, blocked: r.blocked, createdAt: new Date(r.created_at), locale: r.locale,
+    publicId: r.public_id, email: r.email, deleted: isDeletedAccount(r.email), role: r.role, blocked: r.blocked, createdAt: new Date(r.created_at), locale: r.locale,
     tier: r.tier, endsAt: r.ends_at ? new Date(r.ends_at) : null, answered: Number(r.answered),
     firstName: r.first_name, ageRange: r.age_range, country: r.country, examMonth: r.exam_month, trainingCenter: r.training_center,
     referral: r.referral, diveCount: r.dive_count, goal: r.goal, marketing: r.marketing_opt_in_at !== null,
@@ -326,7 +348,8 @@ export async function listUsers(search: string) {
 export async function setUserBlocked(userPublicId: string, blocked: boolean) {
   const admin = await requireAdmin();
   const [u] = await db.select().from(schema.users).where(eq(schema.users.publicId, userPublicId)).limit(1);
-  if (!u || u.id === admin.id) return;
+  // Un compte supprimé reste bloqué pour toujours : sa ligne ne sert plus qu'aux commandes et aux statistiques.
+  if (!u || u.id === admin.id || isDeletedAccount(u.email)) return;
   await db.update(schema.users).set({ blocked }).where(eq(schema.users.id, u.id));
   if (blocked) {
     await db.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
@@ -340,7 +363,7 @@ export async function setUserBlocked(userPublicId: string, blocked: boolean) {
 export async function grantAccess(userPublicId: string, tier: "divemaster" | "instructor") {
   const admin = await requireAdmin();
   const [u] = await db.select().from(schema.users).where(eq(schema.users.publicId, userPublicId)).limit(1);
-  if (!u) return;
+  if (!u || isDeletedAccount(u.email)) return;
   // Même calcul que pour un achat : les jours s'ajoutent à la fin de l'accès qui couvre déjà ce palier.
   await db.transaction((tx) => openEntitlement(tx, { userId: u.id, tier, source: "admin" }));
   await audit(admin.id, `user.grant.${tier}`, userPublicId);
@@ -357,7 +380,9 @@ export async function listSales() {
   `);
   const [totals] = await db.execute<{ users: number; buyers: number; paid: number; revenue: number }>(sql`
     select (select count(*)::int from users where blocked = false and verified_at is not null) as users,
-           (select count(distinct user_id)::int from orders where status = 'paid') as buyers,
+           -- Même périmètre que « users » : sans cela un acheteur qui a supprimé son compte fausse la conversion.
+           (select count(distinct o.user_id)::int from orders o join users u on u.id = o.user_id
+             where o.status = 'paid' and u.blocked = false and u.verified_at is not null) as buyers,
            (select count(*)::int from orders where status = 'paid') as paid,
            (select coalesce(sum(amount_cents), 0)::int from orders where status = 'paid') as revenue
   `);

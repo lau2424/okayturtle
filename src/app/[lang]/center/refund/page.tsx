@@ -35,11 +35,11 @@ export default async function RefundPage({ params, searchParams }: { params: Pro
       ) : (
         <div className="card stack">
           <p className="font-bold">
-            {c.refundIntro.replace("{n}", String(p.units)).replace("{tier}", tierName(p.tier)).replace("{amount}", money(p.amountCents, p.currency))}
+            {(p.units === 1 ? c.refundIntroOne : c.refundIntro).replace("{n}", String(p.units)).replace("{tier}", tierName(p.tier)).replace("{amount}", money(p.amountCents, p.currency))}
           </p>
           <p className="muted">{c.refundDeadline.replace("{date}", formatDate(p.refundUntil, lang))}</p>
           {p.cancelInvitations > 0 && (
-            <p className="notice notice-warn" role="alert">{c.refundCancelWarn.replace("{n}", String(p.cancelInvitations))}</p>
+            <p className="notice notice-warn" role="alert">{(p.cancelInvitations === 1 ? c.refundCancelWarnOne : c.refundCancelWarn).replace("{n}", String(p.cancelInvitations))}</p>
           )}
           <RefundForm lang={lang} order={p.orderPublicId} label={c.refundConfirm} />
         </div>

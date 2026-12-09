@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Fredoka, Nunito_Sans } from "next/font/google";
 import { connection } from "next/server";
 import "../globals.css";
-import { dirOf } from "@/lib/i18n/config";
+import { headers } from "next/headers";
+import { defaultLocale, dirOf, translatedLocales, uiLocale } from "@/lib/i18n/config";
+import { appUrl } from "@/lib/config";
 import { pageContext } from "@/lib/page";
 import { getCurrentUser } from "@/lib/dal/auth";
 import { getMyCenter } from "@/lib/dal/centers";
@@ -17,8 +19,26 @@ const display = Fredoka({ subsets: ["latin", "latin-ext"], weight: ["500", "600"
 const body = Nunito_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-body-latin", display: "swap" });
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
-  const { t } = await pageContext(params);
-  return { title: { default: t.brand.name, template: `%s · ${t.brand.name}` }, description: t.home.subtitle };
+  const { lang, t } = await pageContext(params);
+  // Chemin sans la langue, posé par le proxy. Absent (préchargement) : on ne déclare rien plutôt qu'une adresse fausse.
+  const path = (await headers()).get("x-pathname");
+  const rest = path?.startsWith(`/${lang}`) ? path.slice(lang.length + 1).replace(/\/$/, "") : null;
+  const shown = uiLocale(lang);
+  const base = appUrl();
+  return {
+    title: { default: t.brand.name, template: `%s · ${t.brand.name}` },
+    description: t.home.subtitle,
+    // Une langue pas encore traduite affiche la page anglaise : elle n'est pas indexée et renvoie vers l'anglais.
+    ...(shown !== lang ? { robots: { index: false, follow: true } } : {}),
+    ...(rest !== null
+      ? {
+          alternates: {
+            canonical: `${base}/${shown}${rest}`,
+            languages: { ...Object.fromEntries(translatedLocales.map((l) => [l, `${base}/${l}${rest}`])), "x-default": `${base}/${defaultLocale}${rest}` },
+          },
+        }
+      : {}),
+  };
 }
 
 export const viewport: Viewport = { themeColor: "#213E6D", width: "device-width", initialScale: 1 };
@@ -31,7 +51,8 @@ export default async function LangLayout({ children, params }: { children: React
   const center = user ? await getMyCenter(user.id) : null;
 
   return (
-    <html lang={lang} dir={dirOf(lang)} className={`${display.variable} ${body.variable}`}>
+    // Langue pas encore traduite : le texte affiché est anglais, la page le dit et s'écrit de gauche à droite.
+    <html lang={uiLocale(lang)} dir={dirOf(uiLocale(lang))} className={`${display.variable} ${body.variable}`}>
       <body className="min-h-dvh flex flex-col">
         <header className="shell flex items-center justify-between gap-2 sm:gap-3 py-4">
           <Link href={user ? `/${lang}/dashboard` : `/${lang}`} className="flex items-center gap-2 no-underline whitespace-nowrap">

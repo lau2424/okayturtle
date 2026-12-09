@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import type { AccessTier } from "../access-window";
+import { audit } from "../audit";
 import { requireAdmin } from "./auth";
 import type { CenterStatus } from "./centers";
 import { applyCenterDecision, type CenterDecision } from "./center-decisions";
@@ -11,7 +12,7 @@ export { MAX_GIFT_UNITS };
 import { getCenterStock } from "./center-stock";
 import { listCenterInvitations } from "./center-invitations";
 import { listCenterStudents } from "./center-students";
-import { restoreDisputedLot } from "./center-refunds";
+import { releaseRefundingUnits, restoreDisputedLot } from "./center-refunds";
 
 export type { CenterDecision };
 
@@ -41,7 +42,7 @@ export async function listCenters(status: CenterStatus | null, search = "") {
       managerBlocked: schema.users.blocked,
       // Mêmes définitions que les ventes et les indicateurs : achats payés, hors unités offertes, remboursements déduits.
       bought: sql<number>`(select coalesce(sum(o.pack_size), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status in ('paid', 'disputed') and o.amount_cents > 0)`,
-      used: sql<number>`(select coalesce(sum(o.units_used), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status in ('paid', 'disputed'))`,
+      used: sql<number>`(select coalesce(sum(o.units_used), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status in ('paid', 'disputed') and o.amount_cents > 0)`,
       revenue: sql<number>`(select coalesce(sum(o.amount_cents - o.amount_refunded_cents), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.amount_cents > 0)`,
       stockDm: sql<number>`(select coalesce(sum(o.pack_size - o.units_used - o.units_refunding - o.units_refunded), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.expires_at > now() and o.tier = 'divemaster' and ${schema.diveCenters.status} <> 'closed')`,
       stockInst: sql<number>`(select coalesce(sum(o.pack_size - o.units_used - o.units_refunding - o.units_refunded), 0)::int from center_orders o where o.center_id = ${schema.diveCenters.id} and o.status = 'paid' and o.expires_at > now() and o.tier = 'instructor' and ${schema.diveCenters.status} <> 'closed')`,
@@ -152,6 +153,19 @@ export async function restoreLot(lotPublicId: string): Promise<boolean> {
   const admin = await requireAdmin();
   const [lot] = await db.select({ id: schema.centerOrders.id }).from(schema.centerOrders).where(eq(schema.centerOrders.publicId, lotPublicId)).limit(1);
   return lot ? restoreDisputedLot(lot.id, admin.id) : false;
+}
+
+/**
+ * Rend au stock les unités d'un lot restées « en cours de remboursement » après une réponse incertaine de Stripe.
+ * À n'utiliser qu'après avoir vérifié dans Stripe qu'aucun remboursement n'a été fait.
+ */
+export async function releaseRefund(lotPublicId: string): Promise<boolean> {
+  const admin = await requireAdmin();
+  const [lot] = await db.select({ id: schema.centerOrders.id }).from(schema.centerOrders).where(eq(schema.centerOrders.publicId, lotPublicId)).limit(1);
+  if (!lot) return false;
+  const units = await releaseRefundingUnits(lot.id);
+  if (units > 0) await audit(admin.id, "center.refund.released", `center-order:${lotPublicId} units:${units}`);
+  return units > 0;
 }
 
 export async function getCenterIndicators() {

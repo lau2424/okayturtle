@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import { isProd } from "./config";
 import type { Locale } from "./i18n/config";
+import { fill } from "./fill";
 
 const copy: Record<string, { subject: string; intro: string; cta: string; outro: string }> = {
   en: {
@@ -108,9 +109,9 @@ export async function sendAdminCenterAlert(to: string[], subject: string, text: 
 
 const centerDecisionCopy = {
   en: {
-    approved: { subject: "Your dive center space is approved", body: "Your dive center space « {name} » is approved. You can now buy access for your students." },
-    refused: { subject: "Your dive center space was not approved", body: "Your dive center space « {name} » was not approved." },
-    suspended: { subject: "Your dive center space is suspended", body: "Your dive center space « {name} » is suspended. Access already given to your students stays open." },
+    approved: { subject: "Your dive center space is approved", body: "Your dive center space “{name}” is approved. You can now buy access for your students." },
+    refused: { subject: "Your dive center space was not approved", body: "Your dive center space “{name}” was not approved." },
+    suspended: { subject: "Your dive center space is suspended", body: "Your dive center space “{name}” is suspended. Access already given to your students stays open." },
     reason: "Reason: {note}",
     cta: "Open my center space",
   },
@@ -135,7 +136,7 @@ export async function sendCenterDecisionEmail(
   const c = locale === "fr" ? centerDecisionCopy.fr : centerDecisionCopy.en;
   await sendNotice(to, {
     subject: c[decision].subject,
-    paragraphs: [c[decision].body.replace("{name}", centerName), ...(note ? [c.reason.replace("{note}", note)] : [])],
+    paragraphs: [fill(c[decision].body, { name: centerName }), ...(note ? [fill(c.reason, { note })] : [])],
     cta: { label: c.cta, url },
   });
 }
@@ -174,12 +175,12 @@ function longDate(d: Date, locale: string): string {
 function invitationMessage(m: InvitationEmail) {
   // Les autres langues n'ont pas encore de texte : l'anglais sert en attendant (docs/21, « E-mails »).
   const c = m.locale === "fr" ? invitationCopy.fr : invitationCopy.en;
-  const fill = (x: string) =>
-    x.replace("{center}", m.centerName).replace("{tier}", m.tierLabel).replace("{date}", m.reminderUntil ? longDate(m.reminderUntil, m.locale) : "");
+  const put = (x: string) =>
+    fill(x, { center: m.centerName, tier: m.tierLabel, date: m.reminderUntil ? longDate(m.reminderUntil, m.locale) : "" });
   const r = !!m.reminderUntil;
   return {
-    subject: fill(r ? c.reminderSubject : c.subject),
-    paragraphs: [fill(c.p1), fill(c.p2), fill(r ? c.reminderP3 : c.p3)],
+    subject: put(r ? c.reminderSubject : c.subject),
+    paragraphs: [put(c.p1), put(c.p2), put(r ? c.reminderP3 : c.p3)],
     cta: { label: c.cta, url: m.url },
     outro: c.outro,
   };
@@ -263,8 +264,8 @@ export async function sendAccessExtendedEmail(to: string, locale: string, center
   const c = fr ? extendedCopy.fr : extendedCopy.en;
   const tierLabel = tier === "instructor" ? (fr ? "Moniteur" : "Instructor") : "Divemaster";
   const date = longDate(endsAt, locale);
-  const fill = (x: string) => x.replace("{center}", centerName).replace("{tier}", tierLabel).replace("{date}", date);
-  await sendNotice(to, { subject: fill(c.subject), paragraphs: [fill(c.body)], cta: { label: c.cta, url } });
+  const put = (x: string) => fill(x, { center: centerName, tier: tierLabel, date });
+  await sendNotice(to, { subject: put(c.subject), paragraphs: [put(c.body)], cta: { label: c.cta, url } });
 }
 
 const lotCopy = {
@@ -306,8 +307,8 @@ export async function sendInvitationsCancelledEmail(
 ): Promise<void> {
   const c = lotCopyFor(locale);
   await sendNotice(to, {
-    subject: c.cancelledSubject.replace("{center}", centerName),
-    paragraphs: [c.cancelled[reason].replace("{center}", centerName), emails.join(", "), c.cancelledOutro],
+    subject: fill(c.cancelledSubject, { center: centerName }),
+    paragraphs: [fill(c.cancelled[reason], { center: centerName }), emails.join(", "), c.cancelledOutro],
     cta: { label: c.cta, url },
   });
 }
@@ -316,8 +317,8 @@ export async function sendInvitationsCancelledEmail(
 export async function sendRefundFailedEmail(to: string, locale: string, centerName: string, units: number, url: string): Promise<void> {
   const c = lotCopyFor(locale);
   await sendNotice(to, {
-    subject: c.refundFailedSubject.replace("{center}", centerName),
-    paragraphs: [c.refundFailed.replace("{n}", String(units)).replace("{center}", centerName)],
+    subject: fill(c.refundFailedSubject, { center: centerName }),
+    paragraphs: [fill(c.refundFailed, { n: units, center: centerName })],
     cta: { label: c.cta, url },
   });
 }
@@ -331,8 +332,8 @@ export async function sendLotExpiringEmail(
   await sendNotice(
     to,
     {
-      subject: c.expiringSubject.replace("{center}", centerName),
-      paragraphs: [c.expiring.replace("{n}", String(units)).replace("{tier}", tierLabel).replace("{center}", centerName).replace("{date}", longDate(expiresAt, locale))],
+      subject: fill(c.expiringSubject, { center: centerName }),
+      paragraphs: [fill(c.expiring, { n: units, tier: tierLabel, center: centerName, date: longDate(expiresAt, locale) })],
       cta: { label: c.cta, url },
     },
     idempotencyKey,

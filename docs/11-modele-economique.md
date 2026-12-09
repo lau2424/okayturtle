@@ -5,14 +5,14 @@
 | Élément | Décision |
 |---|---|
 | Modèle | Paiement unique, sans abonnement ni prélèvement automatique |
-| Durée d'accès | Un mois |
+| Durée d'accès | 30 jours |
 | Palier Divemaster | 19 € |
 | Palier moniteur | 29 €, niveaux Divemaster inclus |
-| Fin d'accès | Prolongation d'un mois à prix réduit, par paiement unique |
+| Fin d'accès | Prolongation de 30 jours à prix réduit, par paiement unique (au tarif normal tant qu'aucun prix réduit n'est configuré dans Stripe) |
 | Essai | Compte gratuit avec un nombre limité de questions |
 | Remboursement | Aucun. Renonciation expresse au droit de rétractation au moment de l'achat |
 | Formateurs | Pas d'offre au MVP |
-| Centres de plongée | Lots de 1 à 100 accès de 30 jours, prix dégressif jusqu'à -40 %. Fonctionnalité future, voir `21-offre-centres.md` |
+| Centres de plongée | Lots de 1 à 100 accès de 30 jours, prix dégressif jusqu'à -40 %. Développé, voir `21-offre-centres.md` |
 
 ## Remarque de Hugo, enregistrée
 

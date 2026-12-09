@@ -129,6 +129,11 @@ export async function createCheckout(user: CurrentUser, tier: Tier, locale: stri
   }
 }
 
+/** Date d'émission d'un événement Stripe (secondes depuis 1970). null si elle manque : l'ordre n'est alors pas vérifié. */
+function eventDate(event: Stripe.Event): Date | null {
+  return Number.isFinite(event.created) ? new Date(event.created * 1000) : null;
+}
+
 /** Traitement d'un événement Stripe déjà authentifié par sa signature. */
 export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
   const [seen] = await db.select().from(schema.stripeEvents).where(eq(schema.stripeEvents.eventId, event.id)).limit(1);
@@ -163,7 +168,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
     const lotId = intent ? await lotByPaymentIntent(intent) : null;
     if (lotId !== null) {
       // Lot d'un centre : remboursement partiel ou total, calculé sur le montant remboursé cumulé (règle 36).
-      await applyLotRefundTotal(lotId, charge.amount_refunded);
+      await applyLotRefundTotal(lotId, charge.amount_refunded, eventDate(event));
     } else if (charge.refunded && intent) {
       // Achat d'un candidat : remboursement total uniquement, un geste partiel ne retire pas l'accès.
       await revokeOrder(intent, "refunded");
@@ -185,11 +190,8 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
     const refund = event.data.object as Stripe.Refund;
     const intent = typeof refund.payment_intent === "string" ? refund.payment_intent : (refund.payment_intent?.id ?? null);
     const lotId = intent ? await lotByPaymentIntent(intent) : null;
-    if (lotId !== null && refund.status === "failed") {
-      // Les deux événements peuvent arriver pour le même remboursement : on ne le traite qu'une fois, par son identifiant.
-      const first = await db.insert(schema.stripeEvents).values({ eventId: `refund-failed:${refund.id}`, type: "refund.failed" }).onConflictDoNothing().returning();
-      if (first.length > 0) await applyLotRefundFailed(lotId, refund.amount);
-    }
+    // Les deux événements peuvent arriver pour le même remboursement : applyLotRefundFailed ne le traite qu'une fois.
+    if (lotId !== null && refund.status === "failed") await applyLotRefundFailed(lotId, refund.amount, refund.id, eventDate(event) ?? new Date());
   }
 
   // Enregistré après traitement : si le traitement échoue, Stripe renvoie l'événement.

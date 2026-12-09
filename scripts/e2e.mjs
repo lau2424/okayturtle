@@ -175,7 +175,8 @@ ok("export refusé sans session", (await p2.request.get(BASE + "/api/account/exp
 await p2.goto(BASE + "/en");
 await shot(p2, "13-home-desktop");
 await p2.goto(BASE + "/ar");
-ok("arabe : mise en page de droite à gauche", (await p2.getAttribute("html", "dir")) === "rtl");
+// L'arabe n'a pas encore d'interface : la page s'affiche en anglais, de gauche à droite, et n'est pas indexée.
+ok("arabe pas encore traduit : anglais, de gauche à droite, non indexé", (await p2.getAttribute("html", "dir")) === "ltr" && (await p2.getAttribute("html", "lang")) === "en" && (await p2.locator('meta[name=robots][content*=noindex]').count()) === 1);
 await shot(p2, "14-home-arabe");
 
 ok("aucune erreur dans la console du navigateur", problems.length === 0, problems.slice(0, 3).join(" | "));

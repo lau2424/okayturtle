@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { pageContext } from "@/lib/page";
 import { requireUser } from "@/lib/dal/auth";
 import { getResult } from "@/lib/dal/attempts";
+import { STANDARDS_DOMAIN } from "@/lib/dal/catalog";
 import { percent } from "@/lib/scoring";
 import { Turtle } from "@/components/Turtle";
 import { IconCheck, IconCross } from "@/components/icons";
@@ -52,7 +53,7 @@ export default async function ResultPage({ params }: { params: Promise<{ lang: s
           {result.byDomain.map((d) => (
             <li key={d.code}>
               <div className="flex justify-between gap-3 text-sm font-bold">
-                <span>{domains[d.code] ?? d.code}</span>
+                <span>{d.code === STANDARDS_DOMAIN && result.federationName ? `${t.session.standards} ${result.federationName}` : (domains[d.code] ?? d.code)}</span>
                 <span>{d.correct}/{d.total}</span>
               </div>
               <progress className="bar" max={100} value={percent(d.correct, d.total)} />

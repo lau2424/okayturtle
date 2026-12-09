@@ -10,6 +10,7 @@ import type { ParsedInviteList } from "../invite-list";
 import { cancelExcessInvitations, getCenterStock, lockCenter, takeUnit } from "./center-stock";
 import { rateLimit } from "../ratelimit";
 import { openEntitlement } from "./entitlements";
+import { notifyCancelled } from "./center-refunds";
 
 // Invitations des centres et activation par l'élève (étape 3 de docs/21, règles 7 à 26).
 // Aucune fonction de ce fichier ne lit la session : les actions passent l'identité du compte connecté.
@@ -335,8 +336,10 @@ export async function activateInvitation(
   opts: { share: boolean; applyLevel: boolean; locale: string },
 ): Promise<ActivationResult> {
   const where = "token" in by ? byTokenHash(by.token) : eq(schema.centerInvitations.publicId, by.publicId);
+  // Invitations annulées en passant (voir plus bas) : le centre est prévenu une fois la transaction validée.
+  let swept: { centerId: number; emails: string[] } | null = null;
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx): Promise<ActivationResult> => {
     // Ordre des verrous, le même partout : le centre, puis l'invitation. Sinon une activation et un renvoi
     // simultanés pourraient s'attendre l'un l'autre.
     const [found] = await tx.select({ centerId: schema.centerInvitations.centerId }).from(schema.centerInvitations).where(where).limit(1);
@@ -345,7 +348,9 @@ export async function activateInvitation(
     if (!center || center.status !== "approved") return { ok: false, reason: "invalid" } as const;
     // Un lot expiré ou remboursé depuis le dernier passage de la tâche : les invitations en trop sont annulées
     // d'abord, les plus récentes, comme le ferait la tâche (règle 4). Celle-ci peut en faire partie.
-    for (const t of ["divemaster", "instructor"] as const) await cancelExcessInvitations(tx, found.centerId, t);
+    const cancelled: string[] = [];
+    for (const t of ["divemaster", "instructor"] as const) cancelled.push(...(await cancelExcessInvitations(tx, found.centerId, t)));
+    swept = { centerId: found.centerId, emails: cancelled };
     const [inv] = await tx.select().from(schema.centerInvitations).where(where).for("update").limit(1);
     if (!inv || inv.status !== "pending" || inv.expiresAt.getTime() <= Date.now()) return { ok: false, reason: "invalid" } as const;
     if (adminEmails().includes(inv.email)) return { ok: false, reason: "refused" } as const;
@@ -416,10 +421,30 @@ export async function activateInvitation(
       });
 
     return { ok: true, userId, newAccount, tier, levelPublicId: level?.publicId ?? null, centerName: center.name } as const;
-  }).catch((e) => {
-    if (e instanceof NoStockError) return { ok: false, reason: "no-stock" } as const;
+  }).catch((e): ActivationResult => {
+    // La transaction est annulée, les annulations d'invitations aussi : rien à annoncer.
+    swept = null;
+    if (e instanceof NoStockError) return { ok: false, reason: "no-stock" };
     throw e;
   });
+  const done = swept as { centerId: number; emails: string[] } | null;
+  if (done && done.emails.length > 0) {
+    // Comme la tâche de l'heure (règle 4) : trace au journal et e-mail au gérant. Elle ne repassera pas sur ces invitations.
+    const reason = (await hasUnprocessedExpiredLot(done.centerId)) ? "expiry" : "refund";
+    await audit(null, `center.invite.cancelled.${reason}`, `center-id:${done.centerId} n=${done.emails.length}`);
+    await notifyCancelled(done.centerId, reason, done.emails);
+  }
+  return result;
+}
+
+/** Vrai si un lot du centre a expiré sans que la tâche de l'heure l'ait encore inscrit au journal. */
+async function hasUnprocessedExpiredLot(centerId: number): Promise<boolean> {
+  const [row] = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from center_orders o
+    where o.center_id = ${centerId} and o.status = 'paid' and o.expires_at <= now()
+      and not exists (select 1 from center_unit_movements m where m.order_id = o.id and m.kind in ('expiry', 'closure'))
+  `);
+  return Number(row?.n ?? 0) > 0;
 }
 
 class NoStockError extends Error {}

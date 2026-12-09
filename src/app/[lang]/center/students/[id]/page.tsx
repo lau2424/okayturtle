@@ -68,7 +68,7 @@ export default async function StudentProgressPage({ params }: { params: Promise<
             {p.readiness ? (
               <>
                 <p className="font-bold" data-ready={p.readiness.average >= p.readiness.passPercent ? "yes" : "no"}>
-                  {(p.readiness.average >= p.readiness.passPercent ? c.readyYes : c.readyNo)
+                  {(p.readiness.average >= p.readiness.passPercent ? (p.readiness.exams === 1 ? c.readyYesOne : c.readyYes) : (p.readiness.exams === 1 ? c.readyNoOne : c.readyNo))
                     .replace("{avg}", String(p.readiness.average))
                     .replace("{n}", String(p.readiness.exams))
                     .replace("{p}", String(p.readiness.passPercent))}

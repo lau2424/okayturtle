@@ -95,10 +95,17 @@ export default async function Dashboard({ params }: LangParams) {
             <progress className="bar" max={inProgress.total} value={inProgress.answered} />
             <p><Link className="btn btn-primary" href={`/${lang}/attempt/${inProgress.attemptId}`}>{t.dash.resume} <IconArrow /></Link></p>
           </>
+        ) : remaining === 0 ? (
+          // Quota gratuit épuisé : lancer une séance serait refusé, la prochaine étape est l'accès complet.
+          <>
+            <h2 className="text-3xl">{t.dash.quotaTitle}</h2>
+            <p>{t.dash.quotaHint}</p>
+            <p><Link className="btn btn-primary" href={`/${lang}/pricing`}>{t.dash.upgrade} <IconArrow /></Link></p>
+          </>
         ) : weakest ? (
           <>
             <h2 className="text-3xl">{t.dash.weakTitle} : {nameOf(weakest.code)}</h2>
-            <p>{t.dash.weakHint.replace("{p}", String(weakest.pct))}</p>
+            <p>{t.dash.weakHint.replace("{p}", String(weakest.pct)).replace("{n}", String(THEME_SESSION_SIZE))}</p>
             {trainForm(weakest.code, t.session.start, "btn btn-primary")}
           </>
         ) : (
@@ -124,7 +131,7 @@ export default async function Dashboard({ params }: LangParams) {
                 ? t.dash.above.replace("{p}", String(stats.readiness.passPercent))
                 : (gap === 1 ? t.dash.gapOne : t.dash.gap).replace("{n}", String(gap)).replace("{p}", String(stats.readiness.passPercent))}
             </p>
-            <p className="muted text-sm">{t.dash.readyHint}</p>
+            <p className="muted text-sm">{stats.readiness.exams === 1 ? t.dash.readyHintOne : t.dash.readyHint.replace("{n}", String(stats.readiness.exams))}</p>
           </div>
         ) : (
           <p className="muted">{t.dash.readyNone}</p>

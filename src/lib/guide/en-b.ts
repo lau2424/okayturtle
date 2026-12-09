@@ -118,7 +118,7 @@ export const enB: Record<"diving-physics" | "physiology-and-decompression" | "ni
       { type: "p", text: "Exertion during or after the dive, cold, fatigue, dehydration, age, excess weight, rapid ascent, yo-yo profiles, repetitive dives and multi-day diving, breath-hold diving after scuba, alcohol, and a **patent foramen ovale** (an opening between the two atria of the heart, present in a significant share of the population, which can let bubbles into the arterial circulation)." },
       { type: "h3", text: "Prevention" },
       { type: "ul", items: [
-        "Respect the ascent rate (generally **9 to 10 m/min** depending on tables or computers, slower in the last metres).",
+        "Respect the ascent rate (generally **around 10 m/min**, depending on tables, computer or agency, slower in the last metres).",
         "Do a 3-minute **safety stop** at 3 to 5 m, even when it's not required.",
         "Do the deepest dive first, and the deepest part at the start of the dive.",
         "Keep a margin from the limits, stay hydrated, avoid exertion and breath-hold diving after the dive.",

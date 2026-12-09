@@ -185,7 +185,7 @@ export async function refundAction(formData: FormData): Promise<void> {
   const r = await requestRefund(centerId, user.id, order.data);
   revalidatePath(`/${locale}/center`);
   if (!r.ok) redirect(`/${locale}/center?m=${r.reason === "failed" ? "refund-failed" : "refund-none"}`);
-  redirect(`/${locale}/center?m=refund-ok&n=${r.units}&c=${r.cancelled}`);
+  redirect(`/${locale}/center?m=${r.pending ? "refund-pending" : "refund-ok"}&n=${r.units}&c=${r.cancelled}`);
 }
 
 /** Réglages du centre (écran C10) : nom affiché et langue des e-mails, appliqués tout de suite. */

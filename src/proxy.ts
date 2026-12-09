@@ -38,6 +38,8 @@ export function proxy(request: NextRequest) {
   const policy = csp(nonce);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  // Chemin demandé, pour les balises canonical et hreflang du gabarit (une valeur envoyée par le client est écrasée).
+  requestHeaders.set("x-pathname", pathname);
   requestHeaders.set("Content-Security-Policy", policy);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
