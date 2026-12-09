@@ -320,6 +320,18 @@ try {
     await ap.goto(BASE + "/admin/centers/indicators");
     ok("admin : indicateurs", (await ap.textContent("main")).includes("Taux d'activation"));
     await shot(ap, "c14-admin-indicateurs");
+    // Ventes : chiffres des élèves et des centres en deux groupes titrés, total à part.
+    await ap.goto(BASE + "/admin/sales");
+    const groupText = async (name) => (await ap.getByRole("region", { name }).textContent()) ?? "";
+    const pupils = await groupText("Élèves");
+    const centersGroup = await groupText("Centres");
+    ok("ventes : groupe élèves", ["Comptes", "Acheteurs", "Conversion", "Paiements", "CA élèves"].every((x) => pupils.includes(x)) && !pupils.includes("CA centres"));
+    ok("ventes : groupe centres", ["Lots vendus", "CA centres"].every((x) => centersGroup.includes(x)) && !centersGroup.includes("CA élèves"));
+    ok("ventes : total à part", (await ap.textContent("main")).includes("CA total") && !pupils.includes("CA total") && !centersGroup.includes("CA total"));
+    await shot(ap, "c15-admin-ventes");
+    await ap.setViewportSize({ width: 390, height: 844 });
+    ok("ventes : pas de débordement sur téléphone", await noOverflow(ap));
+    await shot(ap, "c15b-admin-ventes-mobile");
     await adminCtx.close();
     await page.reload();
     ok("unités offertes : visibles dans le stock du centre", (await stockCells(page)) === "2|0|2", await stockCells(page));
