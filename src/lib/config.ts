@@ -35,6 +35,12 @@ export const MAX_ATTEMPTS_PER_HOUR = 12;
 export const MAX_QUESTIONS_PER_DAY = 300;
 // Tailles de séance décidées par le porteur du projet.
 export const SESSION_SIZES = [20, 30] as const;
+// Séance courte lancée depuis un thème du tableau de bord (décidé par le porteur du projet le 2026-12-09).
+export const THEME_SESSION_SIZE = 6;
+/** Tailles acceptées par le serveur : celles du sélecteur, plus la séance courte par thème. */
+export function isAllowedSessionSize(n: number): boolean {
+  return n === THEME_SESSION_SIZE || (SESSION_SIZES as readonly number[]).includes(n);
+}
 
 export { canonicalEmail } from "./canonical-email";
 

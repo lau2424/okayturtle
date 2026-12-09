@@ -11,6 +11,7 @@ import { startPracticeAction } from "../../actions";
 import { IconArrow, IconClock, IconRepeat, IconTank } from "@/components/icons";
 import { LocalTime } from "@/components/LocalTime";
 import { sessionKindLabel } from "@/lib/session-label";
+import { THEME_SESSION_SIZE } from "@/lib/config";
 
 // Un thème ne devient « point faible » qu'avec assez de réponses pour que son score veuille dire quelque chose.
 const MIN_ANSWERS_FOR_WEAK_SPOT = 10;
@@ -52,7 +53,7 @@ export default async function Dashboard({ params }: LangParams) {
   const trainForm = (code: string | null, label: string, className: string) => (
     <form action={startPracticeAction}>
       <input type="hidden" name="lang" value={lang} />
-      <input type="hidden" name="size" value="20" />
+      <input type="hidden" name="size" value={code ? THEME_SESSION_SIZE : 20} />
       {code === STANDARDS_DOMAIN ? <input type="hidden" name="block" value="standards" /> : code ? <input type="hidden" name="domain" value={code} /> : null}
       <button className={className} type="submit">{label} <IconArrow /></button>
     </form>
@@ -127,6 +128,15 @@ export default async function Dashboard({ params }: LangParams) {
           </div>
         ) : (
           <p className="muted">{t.dash.readyNone}</p>
+        )}
+        {themes.length > 0 && (
+          <div className="mt-2 border-t-2 border-navy pt-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h3 className="text-2xl">{t.dash.quickTitle}</h3>
+              <span className="tag tag-orange">{t.dash.quickTag.replace("{n}", String(THEME_SESSION_SIZE))}</span>
+            </div>
+            <p className="mt-1">{t.dash.quickHint}</p>
+          </div>
         )}
         {themes.length > 0 && (
           <ul className="stack">

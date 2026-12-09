@@ -5,7 +5,7 @@ import { db, schema } from "../db";
 import { newPublicId } from "../ids";
 import { rateLimit } from "../ratelimit";
 import { audit } from "../audit";
-import { MAX_ATTEMPTS_PER_HOUR, MAX_QUESTIONS_PER_DAY, SESSION_SIZES, freeQuota, isProd } from "../config";
+import { MAX_ATTEMPTS_PER_HOUR, MAX_QUESTIONS_PER_DAY, freeQuota, isAllowedSessionSize, isProd } from "../config";
 import type { CurrentUser } from "./auth";
 import { covers, freeRemaining, getAccess } from "./access";
 import { STANDARDS_DOMAIN, getLevelSummary, type Tier } from "./catalog";
@@ -120,7 +120,7 @@ export async function startPractice(
   user: CurrentUser,
   input: { size: number; domainCode: string | null; mistakes: boolean; locale: string; block?: Block },
 ): Promise<StartResult> {
-  if (!(SESSION_SIZES as readonly number[]).includes(input.size)) return { ok: false, reason: "empty" };
+  if (!isAllowedSessionSize(input.size)) return { ok: false, reason: "empty" };
   const level = await getLevelSummary(user.levelId);
   if (!level) return { ok: false, reason: "no-level" };
 

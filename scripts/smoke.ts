@@ -128,6 +128,12 @@ async function main() {
   check("standards : la séance ne contient que des standards", std.ok && stdRows.length === 1 && stdRows[0].code === "standards");
   const [cmas] = await db.execute<{ id: number }>(sql`select l.id from levels l join federations f on f.id = l.federation_id where f.code = 'cmas' and l.tier = 'divemaster' limit 1`);
   check("standards à venir : séance refusée", !(await startPractice({ ...bob, levelId: Number(cmas.id) }, { size: 20, domainCode: null, mistakes: false, locale: "en", block: "standards" })).ok);
+  // Séance courte lancée depuis un thème du tableau de bord : 6 questions, toutes du thème.
+  const short = await startPractice(bob, { size: 6, domainCode: "equipment", mistakes: false, locale: "en" });
+  const shortRows = short.ok
+    ? await db.execute<{ code: string }>(sql`select d.code from attempt_questions aq join attempts a on a.id = aq.attempt_id join questions q on q.id = aq.question_id join domains d on d.id = q.domain_id where a.public_id = ${short.publicId}`)
+    : [];
+  check("séance par thème : 6 questions du thème", short.ok && shortRows.length === 6 && shortRows.every((r) => r.code === "equipment"), `${shortRows.length} questions`);
   const bobView = await startPractice(bob, { size: 20, domainCode: "physics", mistakes: false, locale: "en" });
   if (bobView.ok) {
     const bv = await getQuestionView(bob, bobView.publicId, null, "en");

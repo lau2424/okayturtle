@@ -16,7 +16,7 @@ import { createReport } from "@/lib/dal/reports";
 import { createCheckout } from "@/lib/dal/billing";
 import { profilePending, saveProfile } from "@/lib/dal/profile";
 import { AGE_RANGES, COUNTRIES, DIVE_COUNTS, GOALS, REFERRALS } from "@/lib/profile";
-import { SESSION_COOKIE, SESSION_SIZES, canonicalEmail, isProd } from "@/lib/config";
+import { SESSION_COOKIE, canonicalEmail, isAllowedSessionSize, isProd } from "@/lib/config";
 import { hashToken } from "@/lib/ids";
 
 const LEVEL_COOKIE = "ot_level";
@@ -84,7 +84,7 @@ export async function startPracticeAction(formData: FormData): Promise<void> {
   if (!user) redirect(`/${locale}/login`);
   const input = z
     .object({
-      size: z.coerce.number().int().refine((n) => (SESSION_SIZES as readonly number[]).includes(n)),
+      size: z.coerce.number().int().refine(isAllowedSessionSize),
       domain: z.string().regex(/^[a-z]{0,20}$/),
       mistakes: z.boolean(),
       block: z.enum(["theory", "standards"]),
