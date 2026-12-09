@@ -10,6 +10,8 @@ import { z } from "zod";
 import { locales, translatedLocales } from "@/lib/i18n/config";
 import { getCurrentUser } from "@/lib/dal/auth";
 import { applyForCenter, closeMyCenter } from "@/lib/dal/centers";
+import { createCenterCheckout } from "@/lib/dal/center-billing";
+import { isPackSize, type PackSize } from "@/lib/center-offers";
 import { COUNTRIES } from "@/lib/profile";
 import { isProd } from "@/lib/config";
 import { NEXT_COOKIE } from "@/lib/next-cookie";
@@ -77,4 +79,18 @@ export async function closeCenterAction(_prev: FormState, formData: FormData): P
   await closeMyCenter(user);
   revalidatePath("/[lang]", "layout");
   redirect(`/${locale}/center`);
+}
+
+/** Achat d'un lot. Le navigateur n'envoie que le palier et la taille : le prix vient de la grille, côté serveur. */
+export async function buyPackAction(formData: FormData): Promise<void> {
+  const locale = lang(formData);
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/center`);
+  const input = z
+    .object({ tier: z.enum(["divemaster", "instructor"]), size: z.coerce.number().int().refine(isPackSize) })
+    .safeParse({ tier: formData.get("tier"), size: formData.get("size") });
+  if (!input.success) redirect(`/${locale}/center/buy?e=generic`);
+  const result = await createCenterCheckout(user, input.data.tier, input.data.size as PackSize, locale);
+  if (!result.ok) redirect(`/${locale}/center/buy?e=${result.reason}`);
+  redirect(result.url);
 }

@@ -45,6 +45,12 @@ export const getMyCenter = cache(async (userId: number): Promise<MyCenter | null
   return row ? { ...row, status: row.status as CenterStatus } : null;
 });
 
+/** Identifiant interne du centre du compte. Reste côté serveur : jamais transmis à un composant. */
+export async function getMyCenterId(userId: number): Promise<number | null> {
+  const [row] = await db.select({ id: schema.diveCenters.id }).from(schema.diveCenters).where(eq(schema.diveCenters.managerUserId, userId)).limit(1);
+  return row?.id ?? null;
+}
+
 /** Vrai si le compte gère un centre qui n'est pas fermé : il ne peut alors pas supprimer son compte. */
 export async function managesOpenCenter(userId: number): Promise<boolean> {
   const [row] = await db

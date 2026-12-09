@@ -3,6 +3,7 @@ import { isPassed, percent } from "../src/lib/scoring";
 import { dirOf, isLocale, pickLocale } from "../src/lib/i18n/config";
 import { canonicalEmail } from "../src/lib/canonical-email";
 import { newAccessWindow } from "../src/lib/access-window";
+import { isPackSize, packTotalCents, unitPriceCents, unitsExpireAt, type PackSize } from "../src/lib/center-offers";
 import { mockQuestions } from "../scripts/mock-questions";
 import en from "../src/lib/i18n/dictionaries/en.json";
 import fr from "../src/lib/i18n/dictionaries/fr.json";
@@ -125,5 +126,30 @@ describe("fenêtre d'accès", () => {
   });
   it("ignore un accès déjà terminé", () => {
     expect(newAccessWindow(now, "divemaster", [{ tier: "divemaster", endsAt: at(-3) }], 30).endsAt).toEqual(at(30));
+  });
+});
+
+describe("grille des lots des centres", () => {
+  it("correspond au tableau de docs/21 (hors taxe)", () => {
+    const expected: Record<string, [number, number][]> = {
+      divemaster: [[1, 1900], [10, 1615], [30, 1425], [50, 1330], [100, 1140]],
+      instructor: [[1, 2900], [10, 2465], [30, 2175], [50, 2030], [100, 1740]],
+    };
+    for (const tier of ["divemaster", "instructor"] as const) {
+      for (const [size, unit] of expected[tier]) expect(unitPriceCents(tier, size as PackSize)).toBe(unit);
+    }
+    expect(packTotalCents("divemaster", 100)).toBe(114000);
+    expect(packTotalCents("instructor", 50)).toBe(101500);
+  });
+  it("refuse une taille de lot hors liste", () => {
+    expect(isPackSize(10)).toBe(true);
+    expect(isPackSize(20)).toBe(false);
+    expect(isPackSize(0)).toBe(false);
+  });
+  it("les unités expirent 12 mois après le paiement", () => {
+    expect(unitsExpireAt(new Date("2026-12-09T10:00:00Z")).toISOString()).toBe("2027-12-09T10:00:00.000Z");
+    // 29 février : ramené au 28 février de l'année suivante.
+    expect(unitsExpireAt(new Date("2028-02-29T08:00:00Z")).toISOString()).toBe("2029-02-28T08:00:00.000Z");
+    expect(unitsExpireAt(new Date("2027-01-31T00:00:00Z")).toISOString()).toBe("2028-01-31T00:00:00.000Z");
   });
 });

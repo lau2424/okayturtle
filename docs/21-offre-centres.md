@@ -49,7 +49,7 @@ Remise par rapport au prix public : 1 unité = prix public, 10 = -15 %, 30 = -25
 | 50 | 13,30 € | 665,00 € | 20,30 € | 1 015,00 € |
 | 100 | 11,40 € | 1 140,00 € | 17,40 € | 1 740,00 € |
 
-Un prix Stripe par couple palier et taille de lot, soit dix prix. Comme pour les candidats, le serveur choisit le prix, jamais le navigateur.
+Le serveur calcule le prix à partir de cette grille (`src/lib/center-offers.ts`) et l'envoie à Stripe dans la session de paiement : aucun prix n'est à créer dans Stripe. Comme pour les candidats, le navigateur n'envoie que le palier et la taille du lot, jamais un prix.
 
 Les prix de cette grille sont **hors taxe**. Les prix Stripe des lots sont créés « taxe en sus » ; ceux des candidats restent « taxe comprise ».
 
@@ -328,6 +328,7 @@ Relecture du 2026-12-09. Ce qu'il faudra changer dans le code actuel pour que la
 |---|---|---|
 | 0. Préalables | Fait le 2026-12-09 : `openEntitlement` (calcul unique, verrou sur le compte), `entitlements.source`, route `/api/cron/hourly` et service `cron` | Étape 0 |
 | 1. Espace centre | Fait le 2026-12-09 : demande (C1), attente, refus avec nouvelle demande, suspension, fermeture, tableau de bord vide (C3), admin `/admin/centers`, e-mails de décision, conditions des centres (`/legal/centers`), suppression de compte refusée au gérant, export. Pas encore fait : modification du nom par le gérant (C10) | Étape 1 |
-| 2 à 6 | À faire | |
+| 2. Achat de lots | Fait le 2026-12-09 : page d'achat (C4), Stripe Checkout avec facture, numéro de TVA et adresse de facturation, webhook (crédit unique, idempotent), page de retour (C5), stock et achats sur le tableau de bord (C9 sans remboursement), facture Stripe, lots dans les ventes de l'admin. Remboursements et litiges des lots : étape 6, d'ici là ils ne retirent pas d'unités | Étape 2 |
+| 3 à 6 | À faire | |
 
 Tests : `npm run check` (dont `scripts/smoke-centers.ts`), et `npm run e2e:centers` avec le serveur de développement lancé (parcours dans un navigateur).

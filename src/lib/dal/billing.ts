@@ -3,26 +3,17 @@ import Stripe from "stripe";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db, schema } from "../db";
 import { newPublicId } from "../ids";
-import { appUrl, fakePaymentsEnabled } from "../config";
+import { appUrl } from "../config";
+import { paymentsMode, stripe } from "./stripe-client";
 import { rateLimit } from "../ratelimit";
 import { audit } from "../audit";
 import { OFFERS, stripePriceId } from "../offers";
 import type { CurrentUser } from "./auth";
 import type { Tier } from "./catalog";
 import { openEntitlement } from "./entitlements";
+import { CENTER_ORDER_KIND, handleCenterCheckoutCompleted, markCenterCheckoutFailed } from "./center-billing";
 
-let stripeClient: Stripe | null = null;
-export function stripe(): Stripe | null {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) return null;
-  if (!stripeClient) stripeClient = new Stripe(key);
-  return stripeClient;
-}
-
-export function paymentsMode(): "stripe" | "fake" | "off" {
-  if (stripe()) return "stripe";
-  return fakePaymentsEnabled() ? "fake" : "off";
-}
+export { stripe, paymentsMode } from "./stripe-client";
 
 async function currentEntitlement(userId: number, tier: Tier) {
   const [row] = await db
@@ -142,7 +133,10 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
 
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object as Stripe.Checkout.Session;
-    if (session.payment_status !== "unpaid" && session.client_reference_id) {
+    if (session.metadata?.kind === CENTER_ORDER_KIND) {
+      // Lot d'un centre de plongée : crédite le stock du centre, jamais un accès candidat.
+      await handleCenterCheckoutCompleted(session);
+    } else if (session.payment_status !== "unpaid" && session.client_reference_id) {
       const [order] = await db
         .select()
         .from(schema.orders)
@@ -155,6 +149,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
     }
   } else if (event.type === "checkout.session.async_payment_failed") {
     const session = event.data.object as Stripe.Checkout.Session;
+    await markCenterCheckoutFailed(session.id);
     await db
       .update(schema.orders)
       .set({ status: "failed" })

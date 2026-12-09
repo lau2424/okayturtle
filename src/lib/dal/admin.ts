@@ -361,7 +361,24 @@ export async function listSales() {
            (select count(*)::int from orders where status = 'paid') as paid,
            (select coalesce(sum(amount_cents), 0)::int from orders where status = 'paid') as revenue
   `);
+  // Lots des centres : montant payé, taxe comprise, comme pour les candidats.
+  const packs = await db.execute<{
+    public_id: string; center: string; tier: string; pack_size: number; status: string; amount_cents: number | null; created_at: Date; used: number;
+  }>(sql`
+    select o.public_id, c.name as center, o.tier, o.pack_size, o.status, o.amount_cents, o.created_at, o.units_used as used
+    from center_orders o join dive_centers c on c.id = o.center_id
+    where o.status <> 'pending'
+    order by o.created_at desc limit 300
+  `);
+  const [packTotals] = await db.execute<{ paid: number; revenue: number }>(sql`
+    select count(*)::int as paid, coalesce(sum(amount_cents), 0)::int as revenue from center_orders where status = 'paid'
+  `);
   return {
+    packs: packs.map((p) => ({
+      publicId: p.public_id, center: p.center, tier: p.tier, packSize: Number(p.pack_size), status: p.status, used: Number(p.used),
+      amountCents: p.amount_cents === null ? null : Number(p.amount_cents), createdAt: new Date(p.created_at),
+    })),
+    packTotals: { paid: Number(packTotals.paid), revenueCents: Number(packTotals.revenue) },
     totals: { users: Number(totals.users), buyers: Number(totals.buyers), paid: Number(totals.paid), revenueCents: Number(totals.revenue) },
     orders: orders.map((o) => ({
       publicId: o.public_id, email: o.email, tier: o.tier, kind: o.kind, status: o.status,

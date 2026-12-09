@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   integer,
   pgTable,
   primaryKey,
@@ -9,6 +10,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // Règle : `id` ne sort jamais du serveur. Seul `publicId` est exposé.
 
@@ -225,6 +227,56 @@ export const diveCenters = pgTable("dive_centers", {
   reviewedAt: ts("reviewed_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+
+// Un lot d'unités acheté par un centre. Créé avant la redirection vers Stripe, crédité par le webhook seulement.
+export const centerOrders = pgTable(
+  "center_orders",
+  {
+    id: serial("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    centerId: integer("center_id").notNull().references(() => diveCenters.id),
+    tier: text("tier").notNull(), // divemaster | instructor
+    packSize: integer("pack_size").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(), // hors taxe, fixé par le serveur à la création
+    // Montant réellement payé (taxe comprise), connu au paiement.
+    amountCents: integer("amount_cents"),
+    currency: text("currency"),
+    stripeSessionId: text("stripe_session_id").unique(),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    stripeInvoiceId: text("stripe_invoice_id"),
+    status: text("status").notNull().default("pending"), // pending | paid | failed | disputed
+    paidAt: ts("paid_at"),
+    expiresAt: ts("expires_at"), // paiement + 12 mois
+    unitsUsed: integer("units_used").notNull().default(0),
+    unitsRefunding: integer("units_refunding").notNull().default(0),
+    unitsRefunded: integer("units_refunded").notNull().default(0),
+    amountRefundedCents: integer("amount_refunded_cents").notNull().default(0),
+    expiryAlertSentAt: ts("expiry_alert_sent_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // Garde-fou en base : on ne consomme jamais plus d'unités que le lot n'en contient.
+    check("center_orders_units_check", sql`${t.unitsUsed} >= 0 and ${t.unitsRefunding} >= 0 and ${t.unitsRefunded} >= 0 and ${t.unitsUsed} + ${t.unitsRefunding} + ${t.unitsRefunded} <= ${t.packSize}`),
+    index("center_orders_center_idx").on(t.centerId),
+  ],
+);
+
+// Journal des mouvements d'unités. La somme des quantités d'un lot doit égaler ses unités restantes.
+export const centerUnitMovements = pgTable(
+  "center_unit_movements",
+  {
+    id: serial("id").primaryKey(),
+    centerId: integer("center_id").notNull().references(() => diveCenters.id),
+    orderId: integer("order_id").references(() => centerOrders.id),
+    // credit | activation | extension | refund_requested | refund_confirmed | refund_cancelled | expiry | gift | dispute
+    kind: text("kind").notNull(),
+    quantity: integer("quantity").notNull(), // signée : + crédit, - débit
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("center_unit_movements_center_idx").on(t.centerId)],
+);
 
 export const stripeEvents = pgTable("stripe_events", {
   eventId: text("event_id").primaryKey(),

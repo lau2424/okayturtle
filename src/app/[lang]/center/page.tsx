@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
-import { pageContext } from "@/lib/page";
+import Link from "next/link";
+import { pageContext, formatDate } from "@/lib/page";
 import { getCurrentUser } from "@/lib/dal/auth";
-import { getMyCenter } from "@/lib/dal/centers";
+import { getMyCenter, getMyCenterId } from "@/lib/dal/centers";
+import { getCenterStock } from "@/lib/dal/center-stock";
+import { listMyCenterOrders } from "@/lib/dal/center-billing";
 import { adminEmails } from "@/lib/config";
 import { countryOptions } from "@/lib/profile";
 import { localeNames, translatedLocales } from "@/lib/i18n/config";
@@ -105,8 +108,11 @@ export default async function CenterPage({ params }: { params: Promise<{ lang: s
     );
   }
 
-  // Centre validé : tableau de bord. Le stock arrive avec l'achat des lots.
+  // Centre validé : tableau de bord.
+  const centerId = await getMyCenterId(user.id);
+  const [stock, orders] = await Promise.all([getCenterStock(centerId!), listMyCenterOrders(user)]);
   const tiers = [["divemaster", t.pricing.dm], ["instructor", t.pricing.instructor]] as const;
+  const tierName = (k: string) => (k === "instructor" ? t.pricing.instructor : t.pricing.dm);
   return (
     <section className="shell stack-lg pt-4">
       <p className="muted">{c.title}</p>
@@ -114,17 +120,50 @@ export default async function CenterPage({ params }: { params: Promise<{ lang: s
       <div className="card stack">
         <h2 className="text-2xl">{c.stockTitle}</h2>
         <div className="overflow-x-auto">
-        <table className="table">
-          <thead><tr><th>{c.tier}</th><th>{c.stock}</th><th>{c.available}</th></tr></thead>
-          <tbody>
-            {tiers.map(([key, label]) => (<tr key={key}><td>{label}</td><td>0</td><td>0</td></tr>))}
-          </tbody>
-        </table>
+          <table className="table">
+            <thead><tr><th>{c.tier}</th><th>{c.stock}</th><th>{c.available}</th></tr></thead>
+            <tbody>
+              {tiers.map(([key, label]) => (
+                <tr key={key}>
+                  <td>{label}</td>
+                  <td>
+                    {stock[key].stock}
+                    {stock[key].nextExpiry && <span className="block text-sm muted">{c.nextExpiry.replace("{date}", formatDate(stock[key].nextExpiry!, lang))}</span>}
+                  </td>
+                  <td>{stock[key].available}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
         <p className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" type="button" disabled>{c.buy} · {c.soon}</button>
+          <Link className="btn btn-primary" href={`/${lang}/center/buy`}>{c.buy}</Link>
           <button className="btn btn-light" type="button" disabled>{c.invite} · {c.soon}</button>
         </p>
+      </div>
+      <div className="card card-flat stack">
+        <h2 className="text-2xl">{c.purchasesTitle}</h2>
+        {orders.length === 0 ? (
+          <p className="muted">{c.noPurchase}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead><tr><th>{c.colDate}</th><th>{c.colPack}</th><th>{c.colUsed}</th><th>{c.colLeft}</th><th>{c.colExpires}</th><th>{c.invoice}</th></tr></thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.publicId}>
+                    <td>{o.paidAt ? formatDate(o.paidAt, lang) : "—"}</td>
+                    <td>{c.pack.replace("{n}", String(o.packSize))} · {tierName(o.tier)}</td>
+                    <td>{o.used}</td>
+                    <td>{o.remaining}</td>
+                    <td>{o.expiresAt ? formatDate(o.expiresAt, lang) : "—"}{o.expired && <span className="block text-sm muted">{c.expired}</span>}</td>
+                    <td>{o.hasInvoice ? <a className="link" href={`/api/center/invoice/${o.publicId}`} target="_blank" rel="noopener">{c.invoice}</a> : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
       <CloseCard lang={lang} c={c} error={t.errors.generic} />
     </section>

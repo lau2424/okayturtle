@@ -113,6 +113,23 @@ try {
   ok("tableau de bord : pas de débordement horizontal sur mobile", await noOverflow(page));
   await shot(page, "c05-tableau-de-bord");
 
+  // Achat d'un lot (paiement simulé en développement).
+  await page.getByRole("link", { name: "Acheter des accès" }).click();
+  await page.waitForURL("**/fr/center/buy");
+  ok("achat : grille des lots, prix hors taxe au centime", /16,15/.test(await page.textContent("main")) && /1\s140,00/.test(await page.textContent("main")));
+  ok("achat : pas de débordement horizontal sur mobile", await noOverflow(page));
+  await shot(page, "c06-achat");
+  await page.getByRole("button", { name: "Acheter : Divemaster, Lot de 10", exact: true }).click();
+  await page.waitForURL("**/fr/center/purchase?order=*");
+  ok("retour de paiement : stock crédité", (await page.locator("main [role=status]").textContent()).includes("10 accès Divemaster"));
+  await shot(page, "c07-retour-paiement");
+  await page.getByRole("link", { name: "Retour à mon espace centre" }).click();
+  await page.waitForURL("**/fr/center");
+  const stockRow = page.getByRole("row", { name: /Divemaster/ }).first();
+  ok("tableau de bord : 10 accès Divemaster en stock", /Divemaster\s*10/.test((await stockRow.textContent()).replace(/première.*$/, "")));
+  ok("achats : lot listé", (await page.getByRole("row", { name: /Lot de 10 ·/ }).count()) === 1);
+  await shot(page, "c08-tableau-de-bord-stock");
+
   // Fermeture.
   await page.getByLabel("Tape CLOSE pour confirmer").fill("CLOSE");
   await page.getByRole("button", { name: "Fermer l'espace centre" }).click();
@@ -130,6 +147,8 @@ try {
   await sql`delete from sessions where token_hash in ${sql(createdSessions.length ? createdSessions : ["-"])} or user_id = ${manager.id}`;
   const centers = await sql`select public_id from dive_centers where manager_user_id = ${manager.id}`;
   for (const c of centers) await sql`delete from audit_log where target = ${"center:" + c.public_id}`;
+  await sql`delete from center_unit_movements where center_id in (select id from dive_centers where manager_user_id = ${manager.id})`;
+  await sql`delete from center_orders where center_id in (select id from dive_centers where manager_user_id = ${manager.id})`;
   await sql`delete from dive_centers where manager_user_id = ${manager.id}`;
   await sql`delete from users where id = ${manager.id}`;
   await sql.end();

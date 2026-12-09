@@ -19,3 +19,8 @@ export function formatDate(iso: string | Date, lang: string, withTime = false): 
 export function formatPrice(amountCents: number, currency: string, lang: string): string {
   return new Intl.NumberFormat(lang, { style: "currency", currency, maximumFractionDigits: 0 }).format(amountCents / 100);
 }
+
+/** Montant au centime près (prix des lots des centres : 16,15 €). */
+export function formatAmount(amountCents: number, currency: string, lang: string): string {
+  return new Intl.NumberFormat(lang, { style: "currency", currency: currency.toUpperCase(), minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amountCents / 100);
+}

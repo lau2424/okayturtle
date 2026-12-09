@@ -43,6 +43,13 @@
       "when": 1796821714114,
       "tag": "0005_dive_centers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796822287606,
+      "tag": "0006_center_orders",
+      "breakpoints": true
     }
   ]
 }
