@@ -61,7 +61,7 @@ node scripts/e2e.mjs <journal du serveur de dev> [dossier de captures]   # parco
 `Dockerfile`, `docker-compose.yml` et `Caddyfile` décrivent le déploiement sur le VPS :
 Caddy (HTTPS), l'application, PostgreSQL sur un réseau interne sans port publié.
 Migrations : `docker compose run --rm migrate`.
-La checklist de `docs/13-securite.md` est à cocher avant toute mise en ligne.
+La checklist de `docs/13-securite.md` est à cocher avant toute mise en ligne, et `docs/20-mise-en-production.md` décrit le passage en production pas à pas (banque de questions, migrations, validation, import).
 
 ## Commandes utiles
 

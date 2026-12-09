@@ -35,6 +35,8 @@ Chaque document sépare trois choses :
 | [16-plan-de-test.md](16-plan-de-test.md) | Stratégie de test, cas limites | Proposé |
 | [17-lancement.md](17-lancement.md) | Premiers utilisateurs | Canaux décidés, plan proposé |
 | [18-charte-graphique.md](18-charte-graphique.md) | Couleurs, typographie, mascotte | Décidé |
+| [19-documents-sources.md](19-documents-sources.md) | Documents de référence à récupérer | Liste de travail |
+| [20-mise-en-production.md](20-mise-en-production.md) | Liste de contrôle du passage en production : banque, migrations, validation, import | À suivre le jour J |
 | [decisions/](decisions/) | Une fiche par décision importante | 17 fiches |
 | [questions-ouvertes.md](questions-ouvertes.md) | Ce qui reste à vérifier ou à trancher | À traiter |
 | [glossaire.md](glossaire.md) | Vocabulaire plongée et produit | Amorce anglais et français |
