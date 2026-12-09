@@ -1,5 +1,6 @@
 // Référentiel commun : fédérations, domaines et niveaux.
-// Sans danger pour une base existante : n'ajoute que ce qui manque, ne supprime et ne modifie rien.
+// Sans danger pour une base existante : n'ajoute que ce qui manque et ne supprime rien.
+// Seule modification : un niveau encore au nom provisoire reçoit son vrai nom.
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
@@ -36,6 +37,27 @@ export const DOMAINS: [string, boolean][] = [
 
 export const TIERS = ["divemaster", "instructor"] as const;
 
+const GENERIC_LEVEL_NAMES = { divemaster: "Divemaster level", instructor: "Instructor level" } as const;
+
+// Noms réels des niveaux, relevés le 2026-12-08 sur les sites des fédérations (détail et réserves : docs/04).
+// Le premier est le niveau de guide (palier Divemaster), le second le premier niveau de moniteur.
+export const LEVEL_NAMES: Record<string, { divemaster: string; instructor: string }> = {
+  padi: { divemaster: "Divemaster", instructor: "Open Water Scuba Instructor" },
+  ssi: { divemaster: "Divemaster", instructor: "Open Water Instructor" },
+  naui: { divemaster: "Divemaster", instructor: "Instructor" },
+  sdi: { divemaster: "Divemaster", instructor: "Open Water Scuba Diver Instructor" },
+  raid: { divemaster: "Divemaster", instructor: "Open Water Instructor" },
+  cmas: { divemaster: "Three Star Diver", instructor: "One Star Instructor" },
+  ffessm: { divemaster: "Guide de Palanquée (Niveau 4)", instructor: "Moniteur Fédéral 1er degré (MF1)" },
+  fsgt: { divemaster: "Guide de palanquée", instructor: "Moniteur fédéral 1er degré" },
+  bsac: { divemaster: "Dive Leader", instructor: "Open Water Instructor" },
+  vdst: { divemaster: "DTSA***", instructor: "Tauchlehrer* (TL1)" },
+  fipsas: { divemaster: "3° Grado AR (P3)", instructor: "Istruttore di 1° Grado AR (M1)" },
+  fedas: { divemaster: "Buceador 3 Estrellas", instructor: "Instructor 1 Estrella" },
+  lifras: { divemaster: "Plongeur 3 étoiles", instructor: "Moniteur Club" },
+  nelos: { divemaster: "3*-duiker", instructor: "1*-instructeur" },
+};
+
 export async function ensureReference(db: PostgresJsDatabase<typeof schema>) {
   const domainIds = new Map<string, number>();
   for (const [i, [code, safety]] of DOMAINS.entries()) {
@@ -43,7 +65,6 @@ export async function ensureReference(db: PostgresJsDatabase<typeof schema>) {
     const [d] = await db.select().from(schema.domains).where(eq(schema.domains.code, code)).limit(1);
     domainIds.set(code, d.id);
   }
-  // Les noms de niveaux sont provisoires : les vrais noms se saisissent dans l'admin (Formats d'examen).
   const levels: { id: number; tier: string; federation: string }[] = [];
   for (const [code, name, scope, units] of FEDERATIONS) {
     await db.insert(schema.federations).values({ publicId: pid(), code, name, scope, defaultUnits: units }).onConflictDoNothing();
@@ -57,8 +78,13 @@ export async function ensureReference(db: PostgresJsDatabase<typeof schema>) {
       if (!level) {
         [level] = await db
           .insert(schema.levels)
-          .values({ publicId: pid(), federationId: fed.id, tier, name: tier === "divemaster" ? "Divemaster level" : "Instructor level" })
+          .values({ publicId: pid(), federationId: fed.id, tier, name: LEVEL_NAMES[code]?.[tier] ?? GENERIC_LEVEL_NAMES[tier] })
           .returning();
+      }
+      // Un niveau encore au nom provisoire reçoit son vrai nom. Un nom déjà personnalisé n'est pas touché.
+      const real = LEVEL_NAMES[code]?.[tier];
+      if (real && (level.name === GENERIC_LEVEL_NAMES[tier] || level.name === `${GENERIC_LEVEL_NAMES[tier]} (demo)`)) {
+        await db.update(schema.levels).set({ name: real }).where(eq(schema.levels.id, level.id));
       }
       levels.push({ id: level.id, tier, federation: code });
     }

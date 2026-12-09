@@ -91,7 +91,7 @@ Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2
 | 53 | Résolu le 2026-12-08 : un achat ouvre toutes les fédérations du palier | 11 |
 | 54 | Prix de la prolongation : tant qu'aucun prix réduit n'est configuré dans Stripe, la prolongation est au tarif normal et la page des tarifs le dit | 11 |
 | 55 | Pages légales : projets rédigés à partir de docs/12, non relus. Droit applicable et durées de conservation laissés « à définir ». Identité de l'éditeur à saisir (variables LEGAL_*). Décidé le 2026-12-08 : projets gardés avec bandeau, et la vente n'est pas bloquée si l'identité manque | 12 |
-| 56 | Noms réels des niveaux par fédération : les noms installés par le référentiel sont provisoires | 04 |
+| 56 | Noms réels des niveaux saisis le 2026-12-08 à partir des sites des fédérations. À confirmer par le porteur du projet : FSGT, FEDAS, LIFRAS, NELOS (voir 04) | 04 |
 | 57 | Résolu le 2026-12-08 : boutons principaux en terracotta foncé #B84A36 | 18 |
 | 58 | Résolu le 2026-12-08 : à la suppression du compte, les réponses sont gardées sous forme anonyme | 12 |
 | 59 | Résolu le 2026-12-08 : théorie en tronc commun, standards par fédération, SSI et PADI en premier (décision 020) | 04, 06 |
