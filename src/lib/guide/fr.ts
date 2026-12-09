@@ -1,4 +1,4 @@
-import type { GuideTexts } from "./index";
+import type { GuideTexts } from "./catalog";
 import { frA } from "./fr-a";
 import { frB } from "./fr-b";
 

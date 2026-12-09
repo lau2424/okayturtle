@@ -1,4 +1,4 @@
-import type { GuideTexts } from "./index";
+import type { GuideTexts } from "./catalog";
 import { enA } from "./en-a";
 import { enB } from "./en-b";
 

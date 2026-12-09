@@ -35,10 +35,15 @@ npm run test:smoke   # couche de données : accès croisé, quota, correction, w
 npm run typecheck
 npm run lint
 node scripts/e2e.mjs <journal du serveur de dev> [dossier de captures]   # parcours complet dans un navigateur
+npm run e2e:centers    # parcours de l'espace centre
+npm run e2e:synergy    # parcours croisés : guide, e-mails, invitations, achat, retour, remboursement, fin d'accès
+npm run e2e:security   # en-têtes, cookies, lien magique, énumération, admin, secrets, service worker
 ```
 
-`scripts/e2e.mjs` lit le lien magique dans le journal du serveur de développement
-(par exemple `npm run dev > dev.log`) et demande un Chromium pour Playwright (`npx playwright install chromium`).
+Les parcours demandent le serveur de développement lancé (`npm run dev`) et un Chromium pour Playwright
+(`npx playwright install chromium`). `e2e:synergy` et `e2e:security` lisent les vrais e-mails dans
+`.next/dev/logs/next-development.log`. La couverture du plan de test est tenue à jour dans
+[`docs/16-plan-de-test.md`](docs/16-plan-de-test.md).
 
 ## Organisation du code
 

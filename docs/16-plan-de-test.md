@@ -73,6 +73,76 @@ Chaque règle de `13-securite.md` a au moins un test automatique qui échoue si 
 - Calcul dont une mauvaise réponse est numériquement juste dans l'autre système d'unités.
 - Deux questions identiques rattachées à des fédérations différentes.
 
+## Couverture actuelle
+
+Relevée le 2026-12-09, en relisant chaque script. « Partiel » : une partie du cas est vérifiée, le reste est écrit à côté.
+
+### Les suites
+
+| Commande | Niveau | Contenu |
+|---|---|---|
+| `npm test` | Unitaire | Score, langues, questions de démonstration et leurs calculs, adresses, fenêtres d'accès, lots des centres, invitations, guide (articles alignés en français et en anglais, photos créditées, exemples chiffrés recalculés) |
+| `npm run test:smoke` | Intégration | Couche de données des élèves et des centres sur la base de développement |
+| `npm run e2e` | Parcours | Élève : inscription, séance, quota, paiement simulé, examen blanc, export, arabe |
+| `npm run e2e:centers` | Parcours | Centre : demande, validation, achat, invitations, élèves, partage, remboursement, réglages, fermeture, admin |
+| `npm run e2e:synergy` | Parcours croisés | Guide → inscription → quota épuisé ; gérant inscrit par e-mail → alerte admin → validation par e-mail → achat → invitations par e-mail → activation (nouvelle adresse, puis compte existant via lien de connexion et retour sur l'invitation) → prolongation par e-mail → achat personnel après un accès offert → page de retour protégée → remboursement qui annule l'invitation en attente → fin de l'accès offert et retour au quota |
+| `npm run e2e:security` | Sécurité | En-têtes, cookies, lien magique, énumération, fréquence des liens, pages d'admin, texte brut à l'admin, secrets dans le code du navigateur, service worker |
+
+Les deux derniers lisent les **vrais e-mails** dans le journal du serveur de développement (`.next/dev/logs/next-development.log` par défaut) : aucun jeton n'y est fabriqué en base.
+
+### Tests de sécurité
+
+| Règle | Couverture | Où |
+|---|---|---|
+| Pas d'identifiant interne exposé | Partiel : vue de question et export vérifiés ; URL et e-mails pas encore analysés | smoke, e2e |
+| Contrôle d'accès | Couvert | smoke, smoke-centers |
+| Admin | Partiel : chaque page répond 404 à un candidat et à un visiteur ; les actions serveur d'admin appelées par un candidat ne sont pas testées | e2e:security |
+| Réponses protégées | Couvert | smoke, e2e |
+| Chronomètre | Couvert | smoke |
+| Prix | Partiel : prix des lots fixé par le serveur ; pas de requête d'achat élève falsifiée | smoke-centers |
+| Webhook | Couvert | smoke, smoke-centers |
+| Page de retour | Couvert : commande d'un autre compte, commande inventée, visiteur | e2e:synergy |
+| Lien magique | Couvert : usage unique, expiration, empreinte seule en base | e2e:synergy, e2e:security |
+| Énumération | Couvert : même page, délais comparables | e2e:security |
+| Fréquence | Partiel : séances par heure, liens par adresse ; pas la vérification des liens par IP ni les signalements | smoke, e2e:security |
+| Session unique | Couvert | e2e:synergy |
+| Cookies et en-têtes | Couvert en développement. L'attribut `Secure` n'est posé qu'en production : à vérifier en préproduction | e2e:security |
+| Corrections de traduction | Couvert | e2e:security |
+| Secrets | Couvert, mais seuls les secrets renseignés dans `.env.local` sont cherchés : à relancer avec un environnement complet | e2e:security |
+| Service worker | Couvert | e2e:security |
+
+### Cas limites
+
+| Cas | Couverture |
+|---|---|
+| Double envoi de la même réponse | Couvert (smoke) |
+| Perte de réseau au milieu d'une question | Non |
+| Deux onglets sur la même tentative | Non |
+| Examen fermé, retour après l'échéance | Partiel : réponse tardive refusée (smoke), pas de boucle (e2e) |
+| Banque insuffisante pour composer un examen | Partiel : séance de standards refusée quand ils manquent (smoke) |
+| Question retirée pendant une tentative | Couvert (smoke) |
+| Format modifié par l'admin pendant un examen | Non |
+| Changement de fédération, niveau, langue ou unités en cours de séance | Non |
+| Quota atteint au milieu d'une séance | Couvert (smoke) |
+| Accès qui expire pendant une séance ou un examen | Non (la fin d'accès entre deux séances est couverte par e2e:synergy) |
+| Webhook en retard : page d'attente puis accès | Non |
+| Paiement différé qui échoue | Couvert pour les centres (smoke-centers), partiel pour les élèves |
+| Double clic sur « payer » | Non |
+| Prolongation avant et après la fin | Couvert (unitaire) |
+| Palier moniteur acheté pendant un Divemaster | Couvert (unitaire, smoke-centers, e2e:synergy) |
+| Contestation de paiement | Couvert (smoke, smoke-centers) |
+| Deux demandes de lien rapprochées | Non. **Écart à trancher** : ce plan dit « seul le dernier lien fonctionne », le code garde chaque lien valable jusqu'à son expiration (choix commenté dans `src/lib/dal/auth.ts`) |
+| Lien ouvert sur un autre appareil | Couvert (e2e:synergy) |
+| Adresse avec majuscules, espaces, alias | Couvert (unitaire, smoke) |
+| Suppression d'un compte avec un accès payant en cours | Non (seul le refus pour un gérant de centre ouvert est testé) |
+| Droite à gauche avec nombres et formules | Partiel : sens de la page vérifié, pas le rendu des formules |
+| Textes longs en allemand et en néerlandais | Sans objet tant que ces langues ne sont pas traduites |
+| Traduction manquante d'une question | Partiel : version anglaise de référence vérifiée (smoke) |
+| Question de calcul en deux systèmes d'unités | Couvert (unitaire) |
+| Séparateur décimal selon la langue | Non |
+| Mauvaise réponse juste dans l'autre système d'unités | Partiel : aucune mauvaise réponse égale à la bonne (unitaire) |
+| Deux questions identiques dans deux fédérations | Non |
+
 ## Conditions de sortie avant lancement
 
 - Tous les tests de sécurité passent.
