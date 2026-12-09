@@ -11,6 +11,7 @@
     "db:push": "node --env-file=.env.local node_modules/.bin/drizzle-kit push --force",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "db:seed:standards": "tsx --env-file=.env.local scripts/seed-standards.ts",
+    "db:seed:history": "tsx --env-file=.env.local scripts/seed-history.ts",
     "db:reference": "tsx --env-file=.env.local scripts/reference.ts",
     "questions:import": "tsx --env-file=.env.local scripts/import-questions.ts",
     "test": "vitest run",

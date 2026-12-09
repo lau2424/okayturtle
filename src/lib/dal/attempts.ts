@@ -341,6 +341,8 @@ async function loadMany(variantIds: number[], locale: string): Promise<{ texts: 
 export type QuestionView = {
   attemptId: string;
   kind: AttemptKind;
+  // Thème de la séance, quand elle porte sur un seul thème. Sert à annoncer le type de séance.
+  domainCode: string | null;
   position: number; // identifiant de la question dans la tentative, utilisé pour répondre
   number: number; // rang affiché, sans les questions retirées
   total: number;
@@ -400,9 +402,13 @@ export async function getQuestionView(
   if (!question || !texts || !ids) return null;
 
   const index = rows.findIndex((r) => r.id === row.id);
+  const [sessionDomain] = attempt.domainId
+    ? await db.select({ code: schema.domains.code }).from(schema.domains).where(eq(schema.domains.id, attempt.domainId)).limit(1)
+    : [];
   return {
     attemptId: attempt.publicId,
     kind: attempt.kind as AttemptKind,
+    domainCode: sessionDomain?.code ?? null,
     position: row.position,
     number: index + 1,
     total: rows.length,
@@ -642,6 +648,27 @@ export async function listHistory(user: CurrentUser, limit = 50): Promise<Histor
   return out;
 }
 
+export type InProgress = { attemptId: string; kind: AttemptKind; domainCode: string | null; answered: number; total: number };
+
+/** Séance la plus récente encore ouverte, pour proposer de la reprendre. */
+export async function getInProgress(user: CurrentUser): Promise<InProgress | null> {
+  const open = await db
+    .select()
+    .from(schema.attempts)
+    .where(and(eq(schema.attempts.userId, user.id), isNull(schema.attempts.finishedAt)))
+    .orderBy(desc(schema.attempts.startedAt))
+    .limit(5);
+  for (const a of open) {
+    if (await closeIfExpired(a)) continue;
+    const [n] = await db.execute<{ n: number }>(sql`
+      select count(*) filter (where answer_choice_id is not null)::int as n from attempt_questions where attempt_id = ${a.id}
+    `);
+    const [d] = a.domainId ? await db.select({ code: schema.domains.code }).from(schema.domains).where(eq(schema.domains.id, a.domainId)).limit(1) : [];
+    return { attemptId: a.publicId, kind: a.kind as AttemptKind, domainCode: d?.code ?? null, answered: Number(n?.n ?? 0), total: a.size };
+  }
+  return null;
+}
+
 export type DashboardStats = {
   byDomain: { code: string; correct: number; total: number }[];
   mistakes: number;
@@ -687,6 +714,8 @@ export async function getDashboardStats(user: CurrentUser, levelId: number): Pro
         eq(schema.attempts.levelId, levelId),
         eq(schema.attempts.kind, "exam"),
         isNotNull(schema.attempts.finishedAt),
+        // Un examen terminé sans aucune réponse (abandonné) ne dit rien du niveau du candidat.
+        sql`exists (select 1 from attempt_questions aq where aq.attempt_id = ${schema.attempts.id} and aq.answer_choice_id is not null)`,
       ),
     )
     .orderBy(desc(schema.attempts.finishedAt))

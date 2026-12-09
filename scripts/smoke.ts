@@ -27,7 +27,8 @@ async function removeUser(email: string) {
 
 async function makeUser(email: string, units: "metric" | "imperial" = "metric"): Promise<CurrentUser> {
   await removeUser(email);
-  const [level] = await db.select().from(schema.levels).where(eq(schema.levels.tier, "divemaster")).limit(1);
+  // Niveau PADI : il a des standards de démonstration. Sans tri, la base renvoie un niveau quelconque.
+  const [level] = await db.execute<{ id: number }>(sql`select l.id from levels l join federations f on f.id = l.federation_id where f.code = 'padi' and l.tier = 'divemaster' limit 1`);
   const [u] = await db
     .insert(schema.users)
     .values({ publicId: newPublicId(), email, emailCanonical: canonicalEmail(email), verifiedAt: new Date(), levelId: level.id, units })

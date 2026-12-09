@@ -3,6 +3,7 @@ import { pageContext } from "@/lib/page";
 import { requireUser } from "@/lib/dal/auth";
 import { getQuestionView } from "@/lib/dal/attempts";
 import { Player, type PlayerLabels } from "@/components/Player";
+import { sessionKindLabel } from "@/lib/session-label";
 
 export default async function AttemptPage({
   params,
@@ -23,7 +24,11 @@ export default async function AttemptPage({
   if ("finished" in view && view.finished === true && !("stem" in view)) redirect(`/${lang}/attempt/${id}/result`);
   if (!("stem" in view)) notFound();
 
+  // Type de séance annoncé au candidat : une séance d'erreurs ou sur un seul thème peut être plus courte que 20 questions.
+  const kind = sessionKindLabel(t, view.kind, view.domainCode);
+
   const l: PlayerLabels = {
+    kind,
     question: t.session.question, of: t.session.of, submit: t.session.submit, next: t.session.next, finish: t.session.finish,
     correct: t.session.correct, incorrect: t.session.incorrect, explanation: t.session.explanation,
     fallback: t.session.fallbackEnglish, demo: t.session.demoData,

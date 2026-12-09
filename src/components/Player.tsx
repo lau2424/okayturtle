@@ -12,6 +12,8 @@ export type PlayerLabels = {
   question: string; of: string; submit: string; next: string; finish: string;
   correct: string; incorrect: string; explanation: string;
   fallback: string; demo: string;
+  /** Type de la séance, affiché au-dessus de la question : « Revoir mes erreurs », « Entraînement · Physique »… */
+  kind: string;
   timeLeft: string; examFinish: string; confirmFinish: string; answered: string; prev: string; examNext: string; saved: string;
 } & ReportLabels;
 
@@ -121,7 +123,10 @@ export function Player({ view, lang, l }: { view: QuestionView; lang: string; l:
   return (
     <div className="stack">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-display text-lg">{l.question} {view.number} {l.of} {view.total}</p>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-lg">
+          <span className="tag tag-sky font-sans text-sm">{l.kind}</span>
+          <span>{l.question} {view.number} {l.of} {view.total}</span>
+        </p>
         {isExam && view.remainingSeconds !== null && <Timer seconds={view.remainingSeconds} label={l.timeLeft} onExpire={() => router.replace(resultUrl)} />}
       </div>
       <progress className="bar" max={view.total} value={isExam ? view.answeredCount : view.number - (locked ? 0 : 1)} />
