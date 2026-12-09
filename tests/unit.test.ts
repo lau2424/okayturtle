@@ -3,6 +3,8 @@ import { isPassed, percent } from "../src/lib/scoring";
 import { dirOf, isLocale, pickLocale } from "../src/lib/i18n/config";
 import { canonicalEmail } from "../src/lib/canonical-email";
 import { newAccessWindow } from "../src/lib/access-window";
+import { parseInviteList } from "../src/lib/invite-list";
+import { nextTargetPath, parseNextTarget } from "../src/lib/next-cookie";
 import { isPackSize, packTotalCents, unitPriceCents, unitsExpireAt, type PackSize } from "../src/lib/center-offers";
 import { mockQuestions } from "../scripts/mock-questions";
 import en from "../src/lib/i18n/dictionaries/en.json";
@@ -151,5 +153,38 @@ describe("grille des lots des centres", () => {
     // 29 février : ramené au 28 février de l'année suivante.
     expect(unitsExpireAt(new Date("2028-02-29T08:00:00Z")).toISOString()).toBe("2029-02-28T08:00:00.000Z");
     expect(unitsExpireAt(new Date("2027-01-31T00:00:00Z")).toISOString()).toBe("2028-01-31T00:00:00.000Z");
+  });
+});
+
+describe("liste d'invitations", () => {
+  it("garde les adresses valides, une par ligne ou séparées par virgule", () => {
+    const r = parseInviteList("Anna@Example.org\nbob@example.org, carl@example.org;\n\n", "gerant@centre.test");
+    expect(r.valid.map((v) => v.email)).toEqual(["anna@example.org", "bob@example.org", "carl@example.org"]);
+    expect(r.rejected).toEqual([]);
+    expect(r.tooMany).toBe(false);
+  });
+  it("écarte adresses invalides, doublons (alias compris) et l'adresse du gérant", () => {
+    const r = parseInviteList("pas-une-adresse\njean.dupont@gmail.com\njeandupont+plongee@gmail.com\nGerant+x@centre.test", "gerant@centre.test");
+    expect(r.valid.map((v) => v.email)).toEqual(["jean.dupont@gmail.com"]);
+    expect(r.rejected).toEqual([
+      { email: "pas-une-adresse", reason: "invalid" },
+      { email: "jeandupont+plongee@gmail.com", reason: "duplicate" },
+      { email: "gerant+x@centre.test", reason: "self" },
+    ]);
+  });
+  it("signale plus de 100 adresses", () => {
+    const many = Array.from({ length: 101 }, (_, i) => `eleve${i}@example.org`).join("\n");
+    expect(parseInviteList(many, "g@c.test").tooMany).toBe(true);
+  });
+});
+
+describe("destination après connexion", () => {
+  it("n'accepte que des formes fixes", () => {
+    expect(parseNextTarget("center")).toEqual({ kind: "center" });
+    expect(parseNextTarget("invite:abcdefghijklmnop1234")).toEqual({ kind: "invite", id: "abcdefghijklmnop1234" });
+    expect(parseNextTarget("invite:../../evil")).toBeNull();
+    expect(parseNextTarget("https://evil.test")).toBeNull();
+    expect(parseNextTarget(undefined)).toBeNull();
+    expect(nextTargetPath({ kind: "invite", id: "abcdefghijklmnop1234" }, "fr")).toBe("/fr/invite?id=abcdefghijklmnop1234");
   });
 });

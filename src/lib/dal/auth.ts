@@ -112,18 +112,33 @@ export async function consumeMagicLink(token: string): Promise<boolean> {
   const role = adminEmails().includes(user.email) ? "admin" : "candidate";
   if (role !== user.role) await db.update(schema.users).set({ role }).where(eq(schema.users.id, user.id));
 
-  // Une session active à la fois, et plus aucun autre lien en attente.
-  await db.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
+  if (!user.verifiedAt) await db.update(schema.users).set({ verifiedAt: new Date() }).where(eq(schema.users.id, user.id));
+  await openSession(user.id, role);
+
+  if (role === "admin") {
+    await audit(user.id, "admin.login", `ip:${ip}`);
+    // L'admin n'a que le lien magique pour protection : chaque connexion est signalée par e-mail.
+    await sendAdminLoginAlert(adminEmails(), ip).catch(() => audit(null, "email.failed", "alerte de connexion admin"));
+  }
+  return true;
+}
+
+/**
+ * Ouvre la seule session active du compte et pose le cookie. Une session à la fois :
+ * les autres sessions du compte sont fermées, et plus aucun lien de connexion en attente ne reste valable.
+ * Appelée après un lien magique, ou après l'activation d'une invitation par une adresse sans compte confirmé.
+ */
+export async function openSession(userId: number, role: "candidate" | "admin"): Promise<void> {
+  await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
   await db
     .update(schema.magicTokens)
     .set({ usedAt: new Date() })
-    .where(and(eq(schema.magicTokens.userId, user.id), isNull(schema.magicTokens.usedAt)));
-  if (!user.verifiedAt) await db.update(schema.users).set({ verifiedAt: new Date() }).where(eq(schema.users.id, user.id));
+    .where(and(eq(schema.magicTokens.userId, userId), isNull(schema.magicTokens.usedAt)));
 
   const sessionToken = newSecretToken();
   const maxAgeSeconds = role === "admin" ? ADMIN_SESSION_HOURS * 3600 : SESSION_DAYS * 86400;
   await db.insert(schema.sessions).values({
-    userId: user.id,
+    userId,
     tokenHash: hashToken(sessionToken),
     expiresAt: new Date(Date.now() + maxAgeSeconds * 1000),
   });
@@ -136,13 +151,6 @@ export async function consumeMagicLink(token: string): Promise<boolean> {
     path: "/",
     maxAge: maxAgeSeconds,
   });
-
-  if (role === "admin") {
-    await audit(user.id, "admin.login", `ip:${ip}`);
-    // L'admin n'a que le lien magique pour protection : chaque connexion est signalée par e-mail.
-    await sendAdminLoginAlert(adminEmails(), ip).catch(() => audit(null, "email.failed", "alerte de connexion admin"));
-  }
-  return true;
 }
 
 /** Session courante, mémorisée pour la durée de la requête. */

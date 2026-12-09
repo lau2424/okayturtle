@@ -27,7 +27,7 @@ export async function GET() {
     .from(schema.orders)
     .where(eq(schema.orders.userId, user.id));
   const access = await db
-    .select({ tier: schema.entitlements.tier, startsAt: schema.entitlements.startsAt, endsAt: schema.entitlements.endsAt })
+    .select({ tier: schema.entitlements.tier, source: schema.entitlements.source, startsAt: schema.entitlements.startsAt, endsAt: schema.entitlements.endsAt })
     .from(schema.entitlements)
     .where(eq(schema.entitlements.userId, user.id));
   const reports = await db
@@ -43,13 +43,19 @@ export async function GET() {
     })
     .from(schema.diveCenters)
     .where(eq(schema.diveCenters.managerUserId, user.id));
+  // Centres qui m'ont offert un accès, et accord de partage de progression avec chacun.
+  const centers = await db
+    .select({ center: schema.diveCenters.name, since: schema.centerStudents.createdAt, progressSharedSince: schema.centerStudents.shareConsentAt })
+    .from(schema.centerStudents)
+    .innerJoin(schema.diveCenters, eq(schema.diveCenters.id, schema.centerStudents.centerId))
+    .where(eq(schema.centerStudents.userId, user.id));
   const [me] = await db.select().from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
   const profile = {
     firstName: me?.firstName ?? null, ageRange: me?.ageRange ?? null, country: me?.country ?? null, examMonth: me?.examMonth ?? null,
     trainingCenter: me?.trainingCenter ?? null, howYouFoundUs: me?.referral ?? null, diveCount: me?.diveCount ?? null, goal: me?.goal ?? null,
     marketingEmailsAcceptedAt: me?.marketingOptInAt ?? null,
   };
-  const body = JSON.stringify({ exportedAt: new Date().toISOString(), account: { email: user.email, language: user.locale, units: user.units }, profile, access, orders, sessions: attempts, reports, diveCenter: center ?? null }, null, 2);
+  const body = JSON.stringify({ exportedAt: new Date().toISOString(), account: { email: user.email, language: user.locale, units: user.units }, profile, access, orders, sessions: attempts, reports, diveCenter: center ?? null, offeredByCenters: centers }, null, 2);
   return new NextResponse(body, {
     headers: {
       "Content-Type": "application/json; charset=utf-8",

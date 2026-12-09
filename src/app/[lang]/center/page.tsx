@@ -121,7 +121,7 @@ export default async function CenterPage({ params }: { params: Promise<{ lang: s
         <h2 className="text-2xl">{c.stockTitle}</h2>
         <div className="overflow-x-auto">
           <table className="table">
-            <thead><tr><th>{c.tier}</th><th>{c.stock}</th><th>{c.available}</th></tr></thead>
+            <thead><tr><th>{c.tier}</th><th>{c.stock}</th><th>{c.pendingCol}</th><th>{c.available}</th></tr></thead>
             <tbody>
               {tiers.map(([key, label]) => (
                 <tr key={key}>
@@ -130,6 +130,7 @@ export default async function CenterPage({ params }: { params: Promise<{ lang: s
                     {stock[key].stock}
                     {stock[key].nextExpiry && <span className="block text-sm muted">{c.nextExpiry.replace("{date}", formatDate(stock[key].nextExpiry!, lang))}</span>}
                   </td>
+                  <td>{stock[key].pending}</td>
                   <td>{stock[key].available}</td>
                 </tr>
               ))}
@@ -138,7 +139,7 @@ export default async function CenterPage({ params }: { params: Promise<{ lang: s
         </div>
         <p className="flex flex-wrap gap-2">
           <Link className="btn btn-primary" href={`/${lang}/center/buy`}>{c.buy}</Link>
-          <button className="btn btn-light" type="button" disabled>{c.invite} · {c.soon}</button>
+          <Link className="btn btn-light" href={`/${lang}/center/invite`}>{c.invite}</Link>
         </p>
       </div>
       <div className="card card-flat stack">

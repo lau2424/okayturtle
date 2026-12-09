@@ -14,7 +14,8 @@ const empty = (): TierStock => ({ stock: 0, pending: 0, available: 0, nextExpiry
 
 /**
  * Stock par palier : unités payées, ni utilisées, ni en cours de remboursement, ni remboursées, dans un lot non expiré.
- * `pending` (invitations en attente) arrive avec les invitations ; il vaut 0 tant qu'elles n'existent pas.
+ * `pending` : invitations en attente et non expirées. `available` = stock − pending : ce que le centre peut encore inviter.
+ * Dans une transaction qui modifie le stock, verrouiller d'abord le centre (lockCenter).
  */
 export async function getCenterStock(centerId: number, tx?: Tx): Promise<CenterStock> {
   const runner = tx ?? db;
@@ -26,11 +27,54 @@ export async function getCenterStock(centerId: number, tx?: Tx): Promise<CenterS
     where center_id = ${centerId} and status = 'paid' and expires_at > now()
     group by tier
   `);
+  const pendingRows = await runner.execute<{ tier: string; n: number }>(sql`
+    select tier, count(*)::int as n from center_invitations
+    where center_id = ${centerId} and status = 'pending' and expires_at > now()
+    group by tier
+  `);
   const result: CenterStock = { divemaster: empty(), instructor: empty() };
   for (const r of rows) {
     if (r.tier !== "divemaster" && r.tier !== "instructor") continue;
-    const stock = Number(r.stock);
-    result[r.tier] = { stock, pending: 0, available: stock, nextExpiry: r.next_expiry ? new Date(r.next_expiry) : null };
+    result[r.tier].stock = Number(r.stock);
+    result[r.tier].nextExpiry = r.next_expiry ? new Date(r.next_expiry) : null;
   }
+  for (const r of pendingRows) {
+    if (r.tier !== "divemaster" && r.tier !== "instructor") continue;
+    result[r.tier].pending = Number(r.n);
+  }
+  for (const t of ["divemaster", "instructor"] as const) result[t].available = Math.max(0, result[t].stock - result[t].pending);
   return result;
+}
+
+/** Verrou sur la ligne du centre : sérialise tout ce qui lit puis modifie son stock ou ses invitations. */
+export async function lockCenter(tx: Tx, centerId: number): Promise<{ status: string; name: string } | null> {
+  const rows = await tx.execute<{ status: string; name: string }>(sql`select status, name from dive_centers where id = ${centerId} for update`);
+  return rows[0] ?? null;
+}
+
+/**
+ * Prend une unité dans le lot du palier qui expire le plus tôt (règle 3) et l'inscrit au journal.
+ * À appeler dans une transaction, après lockCenter. Retourne le lot débité, ou null s'il n'y a plus de stock.
+ */
+export async function takeUnit(
+  tx: Tx,
+  input: { centerId: number; tier: AccessTier; kind: "activation" | "extension"; userId: number; actorUserId: number | null; invitationId: number | null },
+): Promise<number | null> {
+  const lots = await tx.execute<{ id: number }>(sql`
+    select id from center_orders
+    where center_id = ${input.centerId} and tier = ${input.tier} and status = 'paid' and expires_at > now()
+      and pack_size - units_used - units_refunding - units_refunded > 0
+    order by expires_at asc, id asc
+    limit 1
+    for update
+  `);
+  const lot = lots[0];
+  if (!lot) return null;
+  const lotId = Number(lot.id);
+  await tx.execute(sql`update center_orders set units_used = units_used + 1 where id = ${lotId}`);
+  await tx.execute(sql`
+    insert into center_unit_movements (center_id, order_id, kind, quantity, user_id, actor_user_id, invitation_id)
+    values (${input.centerId}, ${lotId}, ${input.kind}, -1, ${input.userId}, ${input.actorUserId}, ${input.invitationId})
+  `);
+  return lotId;
 }

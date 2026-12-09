@@ -33,12 +33,12 @@ export default async function LangLayout({ children, params }: { children: React
   return (
     <html lang={lang} dir={dirOf(lang)} className={`${display.variable} ${body.variable}`}>
       <body className="min-h-dvh flex flex-col">
-        <header className="shell flex items-center justify-between gap-3 py-4">
+        <header className="shell flex items-center justify-between gap-2 sm:gap-3 py-4">
           <Link href={user ? `/${lang}/dashboard` : `/${lang}`} className="flex items-center gap-2 no-underline whitespace-nowrap">
             <Turtle className="w-12 h-10" />
-            <span className="font-display text-lg sm:text-xl font-semibold">{t.brand.name}</span>
+            <span className="font-display text-lg sm:text-xl font-semibold max-[400px]:sr-only">{t.brand.name}</span>
           </Link>
-          <nav className="flex items-center gap-2 justify-end">
+          <nav className="flex items-center gap-1.5 sm:gap-2 justify-end">
             {user ? (
               <>
                 {center && center.status !== "closed" && (

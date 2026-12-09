@@ -19,6 +19,9 @@ const centerLinkCount = async (page) => {
   await page.setViewportSize({ width: 390, height: 844 });
   return n;
 };
+// Stock, en attente, disponible de la ligne Divemaster du tableau de bord (sans la date d'expiration sous le stock).
+const stockCells = async (page) => (await page.getByRole("row", { name: /^Divemaster/ }).first().locator("td").evaluateAll(
+  (tds) => tds.slice(1).map((td) => td.firstChild?.textContent?.trim() ?? ""))).join("|");
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const shot = async (page, name) => {
   if (!SHOTS) return;
@@ -42,6 +45,12 @@ const email = `e2e-centre-${Date.now()}@flow.test`;
 const [manager] = await sql`insert into users (public_id, email, email_canonical, verified_at, locale, profile_asked_at)
   values (${pid()}, ${email}, ${email}, now(), 'fr', now()) returning id`;
 const [admin] = await sql`select id from users where email = ${adminEmail} and role = 'admin'`;
+const stamp = Date.now();
+const studentNew = `e2e-centre-eleve-${stamp}@flow.test`;
+const studentOld = `e2e-centre-ancien-${stamp}@flow.test`;
+const studentGone = `e2e-centre-annule-${stamp}@flow.test`;
+const [oldUser] = await sql`insert into users (public_id, email, email_canonical, verified_at, locale, profile_asked_at)
+  values (${pid()}, ${studentOld}, ${studentOld}, now(), 'fr', now()) returning id`;
 
 let browser;
 try {
@@ -130,6 +139,84 @@ try {
   ok("achats : lot listé", (await page.getByRole("row", { name: /Lot de 10 ·/ }).count()) === 1);
   await shot(page, "c08-tableau-de-bord-stock");
 
+  // Invitations (étape 3) : envoi, refus d'adresses, liste.
+  await page.getByRole("link", { name: "Inviter des élèves" }).click();
+  await page.getByRole("heading", { name: "Inviter des élèves" }).waitFor();
+  ok("inviter : 10 disponibles annoncés", (await page.textContent("main")).includes("10 disponibles"));
+  await page.getByLabel("Adresses e-mail, une par ligne").fill(`${studentNew}\n${studentOld}\n${studentGone}\npas-une-adresse\n${email}`);
+  await page.getByRole("button", { name: "Envoyer les invitations" }).click();
+  await page.locator("main [role=status]").waitFor();
+  ok("inviter : trois invitations envoyées", (await page.locator("main [role=status]").textContent()).includes("Invitations envoyées : 3"));
+  const mainText = await page.textContent("main");
+  ok("inviter : adresse invalide et adresse du gérant écartées", mainText.includes("pas-une-adresse : adresse invalide") && mainText.includes("ta propre adresse"));
+  ok("inviter : liste vidée après l'envoi", (await page.getByLabel("Adresses e-mail, une par ligne").inputValue()) === "");
+  ok("invitations : trois en attente", (await page.getByRole("listitem").filter({ hasText: "En attente" }).count()) === 3);
+  ok("inviter : pas de débordement horizontal sur mobile", await noOverflow(page));
+  await shot(page, "c09-invitations");
+  await page.getByRole("button", { name: `Annuler : ${studentGone}` }).click();
+  await page.waitForURL("**/center/invite?m=cancelled");
+  ok("invitations : boutons visibles sur mobile", await page.getByRole("button", { name: `Renvoyer : ${studentNew}` }).isVisible());
+  ok("invitation annulée", (await page.getByRole("listitem").filter({ hasText: studentGone }).textContent()).includes("Annulée"));
+  await page.goto(BASE + "/fr/center");
+  ok("tableau de bord : 10 en stock, 2 en attente, 8 disponibles", (await stockCells(page)) === "10|2|8", await stockCells(page));
+
+  // Jetons connus : on remplace l'empreinte stockée (l'e-mail de développement ne part que dans le journal du serveur).
+  const tokenFor = async (to) => {
+    const t = randomBytes(32).toString("base64url");
+    await sql`update center_invitations set token_hash = ${hash(t)} where email = ${to}`;
+    return t;
+  };
+
+  // Nouvelle adresse : la page ne consomme rien, le bouton crée le compte et ouvre la session.
+  const sctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+  const sp = await sctx.newPage();
+  sp.on("pageerror", (e) => problems.push(String(e)));
+  const tNew = await tokenFor(studentNew);
+  await sp.goto(BASE + `/fr/invite?token=${tNew}`);
+  ok("élève : page d'invitation du centre", (await sp.textContent("main")).includes("Centre E2E t'offre 30 jours"));
+  ok("élève : partage non coché par défaut", !(await sp.getByLabel(/Partager ma progression avec Centre E2E/).isChecked()));
+  ok("élève : ouvrir la page n'a rien consommé", (await sql`select status from center_invitations where email = ${studentNew}`)[0].status === "pending");
+  ok("élève : pas de débordement horizontal sur mobile", await noOverflow(sp));
+  await shot(sp, "e02-invitation");
+  await sp.getByLabel(/Partager ma progression/).check();
+  await sp.getByRole("button", { name: "Activer mon accès" }).click();
+  await sp.waitForURL(/\/fr\/(welcome|dashboard)/);
+  ok("élève : compte créé et connecté", (await sctx.cookies()).some((c) => c.name === "ot_session"));
+  const [ent] = await sql`select e.tier, e.source, round(extract(epoch from e.ends_at - now()) / 86400) as days from entitlements e join users u on u.id = e.user_id where u.email = ${studentNew}`;
+  ok("élève : 30 jours Divemaster offerts par le centre", ent?.tier === "divemaster" && ent.source === "center" && Number(ent.days) === 30);
+  const [link] = await sql`select share_consent_at from center_students cs join users u on u.id = cs.user_id where u.email = ${studentNew}`;
+  ok("élève : accord de partage enregistré", !!link?.share_consent_at);
+  await sp.goto(BASE + `/fr/invite?token=${tNew}`);
+  ok("élève : lien déjà utilisé", (await sp.textContent("main")).includes("Déjà activé"));
+
+  // Session d'une autre adresse (l'ordinateur du centre) : invitation refusée.
+  const tOld = await tokenFor(studentOld);
+  await page.goto(BASE + `/fr/invite?token=${tOld}`);
+  ok("mauvais compte connecté : invitation refusée", (await page.textContent("main")).includes("destinée à une autre adresse"));
+
+  // Adresse déjà inscrite : le lien d'invitation ne connecte pas, il faut un lien de connexion.
+  const octx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+  const op = await octx.newPage();
+  op.on("pageerror", (e) => problems.push(String(e)));
+  await op.goto(BASE + `/fr/invite?token=${tOld}`);
+  ok("compte existant : lien de connexion demandé", (await op.textContent("main")).includes("Cette adresse a déjà un compte"));
+  await op.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  await op.waitForURL("**/fr/login/sent");
+  const nextValue = decodeURIComponent((await octx.cookies()).find((c) => c.name === "ot_next")?.value ?? "");
+  ok("compte existant : retour sur l'invitation prévu après connexion", nextValue.startsWith("invite:"), nextValue);
+  // Comme après le lien magique : session ouverte, puis retour sur l'invitation.
+  await octx.addCookies([cookie(await sessionFor(oldUser.id))]);
+  await op.goto(BASE + `/fr/invite?id=${nextValue.slice("invite:".length)}`);
+  await shot(op, "e04-ajout-compte");
+  await op.getByRole("button", { name: "Ajouter à mon compte" }).click();
+  await op.waitForURL("**/fr/dashboard");
+  const [oldEnt] = await sql`select count(*)::int as n from entitlements where user_id = ${oldUser.id} and source = 'center'`;
+  ok("compte existant : accès ajouté", oldEnt.n === 1);
+  await page.goto(BASE + "/fr/center/invite");
+  ok("invitations : deux activées", (await page.getByRole("listitem").filter({ hasText: "Activée" }).count()) === 2);
+  await page.goto(BASE + "/fr/center");
+  ok("tableau de bord : 8 en stock, aucune en attente", (await stockCells(page)) === "8|0|8", await stockCells(page));
+
   // Fermeture.
   await page.getByLabel("Tape CLOSE pour confirmer").fill("CLOSE");
   await page.getByRole("button", { name: "Fermer l'espace centre" }).click();
@@ -147,10 +234,18 @@ try {
   await sql`delete from sessions where token_hash in ${sql(createdSessions.length ? createdSessions : ["-"])} or user_id = ${manager.id}`;
   const centers = await sql`select public_id from dive_centers where manager_user_id = ${manager.id}`;
   for (const c of centers) await sql`delete from audit_log where target = ${"center:" + c.public_id}`;
+  const students = await sql`select id from users where email in ${sql([studentNew, studentOld, studentGone])}`;
+  const sids = students.map((u) => u.id).concat([-1]);
+  await sql`delete from sessions where user_id in ${sql(sids)}`;
+  await sql`delete from magic_tokens where user_id in ${sql(sids)}`;
+  await sql`delete from entitlements where user_id in ${sql(sids)}`;
+  await sql`delete from center_students where user_id in ${sql(sids)}`;
+  await sql`delete from audit_log where actor_user_id in ${sql(sids.concat([manager.id]))}`;
   await sql`delete from center_unit_movements where center_id in (select id from dive_centers where manager_user_id = ${manager.id})`;
+  await sql`delete from center_invitations where center_id in (select id from dive_centers where manager_user_id = ${manager.id})`;
   await sql`delete from center_orders where center_id in (select id from dive_centers where manager_user_id = ${manager.id})`;
   await sql`delete from dive_centers where manager_user_id = ${manager.id}`;
-  await sql`delete from users where id = ${manager.id}`;
+  await sql`delete from users where id = ${manager.id} or id in ${sql(sids)}`;
   await sql.end();
 }
 console.log(failures === 0 ? "\nParcours centre : tout passe." : `\n${failures} contrôle(s) en échec.`);

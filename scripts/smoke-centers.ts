@@ -1,6 +1,6 @@
 // Test d'intégration de l'offre centres de plongée (docs/21-offre-centres.md), sur la base de développement.
 // Lancer : npm run test:smoke (avec scripts/smoke.ts)
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "../src/lib/db";
 import { newPublicId } from "../src/lib/ids";
 import { canonicalEmail } from "../src/lib/config";
@@ -14,6 +14,9 @@ import type { CurrentUser } from "../src/lib/dal/auth";
 import { createCenterCheckout, getMyCenterOrderStatus, listMyCenterOrders } from "../src/lib/dal/center-billing";
 import { getCenterStock } from "../src/lib/dal/center-stock";
 import { handleStripeEvent } from "../src/lib/dal/billing";
+import { activateInvitation, cancelInvitation, getInvitationByPublicId, getInvitationByToken, listCenterInvitations, resendInvitation, sendInvitations } from "../src/lib/dal/center-invitations";
+import { parseInviteList } from "../src/lib/invite-list";
+import { hashToken } from "../src/lib/ids";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -24,19 +27,22 @@ function check(name: string, ok: boolean, detail = "") {
 const DAY = 86_400_000;
 const PREFIX = "smoke-center-";
 
-/** Supprime les comptes de test de ce script et tout ce qui s'y rattache. */
+/** Supprime les comptes de test de ce script et tout ce qui s'y rattache, dans l'ordre des clés étrangères. */
 async function cleanup() {
-  const users = await db.execute<{ id: number }>(sql`select id from users where email like ${PREFIX + "%"}`);
-  for (const u of users) {
-    const id = Number(u.id);
-    const centers = await db.select({ id: schema.diveCenters.id }).from(schema.diveCenters).where(eq(schema.diveCenters.managerUserId, id));
-    for (const c of centers) {
-      await db.delete(schema.centerUnitMovements).where(eq(schema.centerUnitMovements.centerId, c.id));
-      await db.delete(schema.centerOrders).where(eq(schema.centerOrders.centerId, c.id));
-    }
-    await db.delete(schema.diveCenters).where(eq(schema.diveCenters.managerUserId, id));
-    await db.delete(schema.entitlements).where(eq(schema.entitlements.userId, id));
+  const users = (await db.execute<{ id: number }>(sql`select id from users where email like ${PREFIX + "%"}`)).map((u) => Number(u.id));
+  const centers = (await db.execute<{ id: number }>(sql`select c.id from dive_centers c join users u on u.id = c.manager_user_id where u.email like ${PREFIX + "%"}`)).map((c) => Number(c.id));
+  for (const id of users) await db.delete(schema.entitlements).where(eq(schema.entitlements.userId, id));
+  for (const id of centers) {
+    await db.execute(sql`delete from entitlements where center_order_id in (select id from center_orders where center_id = ${id})`);
+    await db.execute(sql`delete from center_students where center_id = ${id}`);
+    await db.execute(sql`delete from center_unit_movements where center_id = ${id}`);
+    await db.execute(sql`delete from center_invitations where center_id = ${id}`);
+    await db.execute(sql`delete from center_orders where center_id = ${id}`);
+    await db.execute(sql`delete from dive_centers where id = ${id}`);
+  }
+  for (const id of users) {
     await db.delete(schema.orders).where(eq(schema.orders.userId, id));
+    await db.execute(sql`delete from sessions where user_id = ${id}`);
     await db.delete(schema.users).where(eq(schema.users.id, id));
   }
 }
@@ -221,6 +227,158 @@ async function main() {
   let rejected = false;
   try { await db.update(schema.centerOrders).set({ unitsUsed: 11 }).where(eq(schema.centerOrders.id, lot.id)); } catch { rejected = true; }
   check("garde-fou : 11 unités utilisées sur un lot de 10, refusé par la base", rejected);
+
+  // --- Étape 3 : invitations et activation ---
+  await db.execute(sql`delete from rate_limits where key like 'center:%'`);
+  const hostRow = await makeUser("hote");
+  const host = asCurrent(hostRow);
+  await applyForCenter(host, { ...centerInput, name: "Centre Hôte" });
+  const hostPid = (await centerStatus(host.id)).publicId;
+  await applyCenterDecision(adminRow.id, hostPid, "approve", "");
+  const [hostCenter] = await db.select().from(schema.diveCenters).where(eq(schema.diveCenters.publicId, hostPid));
+  const hc = hostCenter.id;
+  // Deux lots Divemaster : celui qui expire le plus tôt doit servir en premier (règle 3).
+  const soon = new Date(Date.now() + 30 * DAY), later = new Date(Date.now() + 300 * DAY);
+  const [lotLate] = await db.insert(schema.centerOrders).values({ publicId: newPublicId(), centerId: hc, tier: "divemaster", packSize: 2, unitPriceCents: 1900, status: "paid", paidAt: new Date(), expiresAt: later }).returning();
+  const [lotSoon] = await db.insert(schema.centerOrders).values({ publicId: newPublicId(), centerId: hc, tier: "divemaster", packSize: 2, unitPriceCents: 1900, status: "paid", paidAt: new Date(), expiresAt: soon }).returning();
+  const em = (name: string) => `${PREFIX}${name}@smoke.test`;
+  const list = (...names: string[]) => parseInviteList(names.map(em).join("\n"), host.email);
+  const [dmLevel] = await db.execute<{ public_id: string }>(sql`select l.public_id from levels l join federations f on f.id = l.federation_id where f.code = 'padi' and l.tier = 'divemaster' and l.active limit 1`);
+  const [instLevel] = await db.execute<{ public_id: string }>(sql`select public_id from levels where tier = 'instructor' and active limit 1`);
+
+  check("niveau moniteur refusé pour une unité Divemaster", (await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: instLevel.public_id, locale: "fr", list: list("x") })).ok === false);
+  const sent = await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: dmLevel.public_id, locale: "fr", list: list("eleve1", "eleve2") });
+  check("deux invitations envoyées", sent.ok && sent.sent.length === 2, JSON.stringify(sent));
+  let st = await getCenterStock(hc);
+  check("stock 4, deux en attente, deux disponibles", st.divemaster.stock === 4 && st.divemaster.pending === 2 && st.divemaster.available === 2);
+  const over = await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("eleve3", "eleve4", "eleve5") });
+  check("au-delà du disponible : rien n'est envoyé, il manque 1", !over.ok && over.reason === "stock" && over.missing === 1);
+  check("au-delà du disponible : aucune invitation créée", (await listCenterInvitations(hc)).length === 2);
+  const again = await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("eleve1") });
+  check("adresse déjà invitée : écartée", !again.ok && again.reason === "empty" && again.rejected?.[0]?.reason === "pending");
+  check("pas d'invitation au palier moniteur sans stock moniteur", !(await sendInvitations(hc, host.id, { tier: "instructor", levelPublicId: null, locale: "fr", list: list("eleve9") })).ok);
+
+  // Deux envois simultanés pour la dernière place disponible... il en reste 2 : on en prend 1, puis on se bat pour la dernière.
+  await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("eleve3") });
+  const race = await Promise.all([
+    sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("course-a") }),
+    sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("course-b") }),
+  ]);
+  st = await getCenterStock(hc);
+  check("deux envois simultanés pour une place : un seul passe", race.filter((r) => r.ok).length === 1 && st.divemaster.pending === 4 && st.divemaster.available === 0);
+
+  // Jetons connus pour les tests : on remplace l'empreinte stockée.
+  const invs = await listCenterInvitations(hc);
+  const tokenFor = async (name: string) => {
+    const inv = invs.find((i) => i.email === em(name))!;
+    const token = "tok_" + name.replace(/[^a-z0-9]/g, "") + "_" + newPublicId();
+    await db.update(schema.centerInvitations).set({ tokenHash: hashToken(token) }).where(eq(schema.centerInvitations.publicId, inv.publicId));
+    return { token, publicId: inv.publicId };
+  };
+
+  // Nouvelle adresse : compte créé et confirmé, unité prise dans le lot qui expire le plus tôt.
+  const t1 = await tokenFor("eleve1");
+  const view1 = await getInvitationByToken(t1.token);
+  check("page d'invitation : lue sans rien consommer", view1?.state === "pending" && view1.account === "none" && view1.centerName === "Centre Hôte" && view1.level?.publicId === dmLevel.public_id);
+  const act1 = await activateInvitation({ token: t1.token }, { share: true, applyLevel: true, locale: "fr" });
+  check("activation d'une nouvelle adresse", act1.ok && act1.newAccount);
+  const [student1] = await db.select().from(schema.users).where(eq(schema.users.email, em("eleve1")));
+  check("compte créé, confirmé, niveau du centre appliqué", !!student1?.verifiedAt && student1.levelId !== null);
+  const acc1 = await getAccess(student1.id);
+  check("accès Divemaster de 30 jours ouvert", acc1.tier === "divemaster" && daysFromNow(acc1.endsAt) === 30);
+  const [ent1] = await db.select().from(schema.entitlements).where(eq(schema.entitlements.userId, student1.id));
+  check("droit marqué « centre », avec son lot", ent1.source === "center" && ent1.centerOrderId === lotSoon.id);
+  const [soonAfter] = await db.select().from(schema.centerOrders).where(eq(schema.centerOrders.id, lotSoon.id));
+  check("unité prise dans le lot qui expire le plus tôt", soonAfter.unitsUsed === 1);
+  st = await getCenterStock(hc);
+  check("après activation : stock 3, en attente 3, disponible 0", st.divemaster.stock === 3 && st.divemaster.pending === 3 && st.divemaster.available === 0);
+  const [link1] = await db.select().from(schema.centerStudents).where(and(eq(schema.centerStudents.centerId, hc), eq(schema.centerStudents.userId, student1.id)));
+  check("lien centre-élève créé, accord de partage enregistré", !!link1?.shareConsentAt);
+  const replay = await activateInvitation({ token: t1.token }, { share: false, applyLevel: true, locale: "fr" });
+  check("lien déjà utilisé : refusé, aucun second débit", !replay.ok && (await getCenterStock(hc)).divemaster.stock === 3);
+
+  // Deux clics simultanés : un seul débit.
+  const t2 = await tokenFor("eleve2");
+  const both = await Promise.all([
+    activateInvitation({ token: t2.token }, { share: false, applyLevel: true, locale: "fr" }),
+    activateInvitation({ token: t2.token }, { share: false, applyLevel: true, locale: "fr" }),
+  ]);
+  check("deux clics simultanés : une seule activation", both.filter((r) => r.ok).length === 1 && (await getCenterStock(hc)).divemaster.stock === 2);
+
+  // Adresse déjà confirmée : le lien d'invitation ne connecte pas (règle 18).
+  const t3 = await tokenFor("eleve3");
+  await db.insert(schema.users).values({ publicId: newPublicId(), email: em("eleve3"), emailCanonical: em("eleve3"), verifiedAt: new Date() });
+  const [student3] = await db.select().from(schema.users).where(eq(schema.users.email, em("eleve3")));
+  await db.transaction((tx) => openEntitlement(tx, { userId: student3.id, tier: "instructor", source: "admin" }));
+  check("page d'invitation : compte existant signalé", (await getInvitationByToken(t3.token))?.account === "verified");
+  const viaToken = await activateInvitation({ token: t3.token }, { share: false, applyLevel: false, locale: "fr" });
+  check("compte confirmé : activation par le lien refusée, connexion demandée", !viaToken.ok && viaToken.reason === "login-required" && (await getCenterStock(hc)).divemaster.stock === 2);
+  const wrong = await activateInvitation({ publicId: t3.publicId, sessionUserId: student1.id }, { share: false, applyLevel: false, locale: "fr" });
+  check("session d'un autre compte : refusée", !wrong.ok && wrong.reason === "wrong-account");
+  const levelBefore = student3.levelId;
+  const viaSession = await activateInvitation({ publicId: t3.publicId, sessionUserId: student3.id }, { share: false, applyLevel: false, locale: "fr" });
+  check("compte confirmé connecté : activation", viaSession.ok && !viaSession.newAccount);
+  const [s3after] = await db.select().from(schema.users).where(eq(schema.users.id, student3.id));
+  check("niveau proposé non accepté : niveau de l'élève conservé", s3after.levelId === levelBefore);
+  const dm3 = (await db.select().from(schema.entitlements).where(eq(schema.entitlements.userId, student3.id))).find((e) => e.tier === "divemaster");
+  check("Divemaster offert pendant un accès moniteur : commence après (60 jours)", daysFromNow(dm3?.endsAt ?? null) === 60, `${daysFromNow(dm3?.endsAt ?? null)} j`);
+
+  // Compte provisoire jamais confirmé : l'activation le confirme.
+  const tA = await tokenFor("course-a").catch(() => null) ?? await tokenFor("course-b");
+  const provisionalEmail = (await getInvitationByPublicId(tA.publicId))!.email;
+  await db.insert(schema.users).values({ publicId: newPublicId(), email: provisionalEmail, emailCanonical: provisionalEmail });
+  check("compte provisoire : signalé comme tel", (await getInvitationByToken(tA.token))?.account === "unverified");
+  const actA = await activateInvitation({ token: tA.token }, { share: false, applyLevel: true, locale: "fr" });
+  const [prov] = await db.select().from(schema.users).where(eq(schema.users.email, provisionalEmail));
+  check("compte provisoire : confirmé et activé", actA.ok && !!prov.verifiedAt);
+
+  // Lot le plus proche épuisé : le suivant sert.
+  const [soonNow] = await db.select().from(schema.centerOrders).where(eq(schema.centerOrders.id, lotSoon.id));
+  const [lateNow] = await db.select().from(schema.centerOrders).where(eq(schema.centerOrders.id, lotLate.id));
+  check("lots : le plus proche épuisé d'abord, puis le suivant", soonNow.unitsUsed === 2 && lateNow.unitsUsed === 2, `${soonNow.unitsUsed}/${lateNow.unitsUsed}`);
+  const [moves] = await db.execute<{ s: number }>(sql`select coalesce(sum(quantity), 0)::int as s from center_unit_movements where center_id = ${hc}`);
+  check("journal des mouvements : 4 débits", Number(moves.s) === -4, String(moves.s));
+
+  // Expiration, annulation, renvoi.
+  await db.insert(schema.centerOrders).values({ publicId: newPublicId(), centerId: hc, tier: "divemaster", packSize: 3, unitPriceCents: 1900, status: "paid", paidAt: new Date(), expiresAt: later });
+  const exp = await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("expire", "annule") });
+  check("nouveau lot : deux invitations de plus", exp.ok && exp.sent.length === 2);
+  const tExp = (await listCenterInvitations(hc)).find((i) => i.email === em("expire"))!;
+  await db.update(schema.centerInvitations).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.centerInvitations.publicId, tExp.publicId));
+  check("invitation expirée : affichée comme telle, place libérée", (await listCenterInvitations(hc)).find((i) => i.publicId === tExp.publicId)?.state === "expired" && (await getCenterStock(hc)).divemaster.available === 2);
+  const tokExp = await tokenFor("expire").catch(async () => {
+    const token = "tok_exp_" + newPublicId();
+    await db.update(schema.centerInvitations).set({ tokenHash: hashToken(token) }).where(eq(schema.centerInvitations.publicId, tExp.publicId));
+    return { token, publicId: tExp.publicId };
+  });
+  check("invitation expirée : activation refusée", !(await activateInvitation({ token: tokExp.token }, { share: false, applyLevel: true, locale: "fr" })).ok);
+  const tCancel = (await listCenterInvitations(hc)).find((i) => i.email === em("annule"))!;
+  check("annulation", await cancelInvitation(hc, host.id, tCancel.publicId));
+  check("annulation : place libérée", (await getCenterStock(hc)).divemaster.available === 3);
+  check("renvoi d'une invitation expirée : nouveau délai", (await resendInvitation(hc, host.id, tExp.publicId)) === "ok" && (await listCenterInvitations(hc)).find((i) => i.publicId === tExp.publicId)?.state === "pending");
+  check("renvoi : l'ancien lien ne vaut plus", (await getInvitationByToken(tokExp.token)) === null);
+  check("renvoi d'une invitation annulée : refusé", (await resendInvitation(hc, host.id, tCancel.publicId)) === "not-found");
+  check("un autre centre n'annule pas cette invitation", !(await cancelInvitation(buyerCenter.id, buyer.id, tExp.publicId)));
+
+  // Comptes refusés à l'activation : bloqué, administrateur.
+  const blk = await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("bloque") });
+  check("invitation d'un compte bloqué envoyée (rien n'est révélé au centre)", blk.ok);
+  await db.insert(schema.users).values({ publicId: newPublicId(), email: em("bloque"), emailCanonical: em("bloque"), verifiedAt: new Date(), blocked: true });
+  const tB = await tokenFor("bloque").catch(async () => {
+    const inv = (await listCenterInvitations(hc)).find((i) => i.email === em("bloque"))!;
+    const token = "tok_blq_" + newPublicId();
+    await db.update(schema.centerInvitations).set({ tokenHash: hashToken(token) }).where(eq(schema.centerInvitations.publicId, inv.publicId));
+    return { token, publicId: inv.publicId };
+  });
+  const actB = await activateInvitation({ token: tB.token }, { share: false, applyLevel: true, locale: "fr" });
+  check("compte bloqué : activation refusée, rien débité", !actB.ok && actB.reason === "refused");
+
+  // Centre suspendu : liens en attente inutilisables, accès ouverts conservés (règle 40).
+  await applyCenterDecision(adminRow.id, hostPid, "suspend", "Contrôle");
+  check("centre suspendu : invitation affichée comme indisponible", (await getInvitationByToken(tB.token))?.state === "center-unavailable");
+  check("centre suspendu : plus d'envoi", !(await sendInvitations(hc, host.id, { tier: "divemaster", levelPublicId: null, locale: "fr", list: list("apres") })).ok);
+  check("centre suspendu : accès déjà ouvert conservé", (await getAccess(student1.id)).tier === "divemaster");
+  await applyCenterDecision(adminRow.id, hostPid, "reactivate", "");
 
   await db.execute(sql`delete from stripe_events where event_id like 'evt_c_%'`);
   await db.execute(sql`delete from audit_log where action like 'center.%'`);

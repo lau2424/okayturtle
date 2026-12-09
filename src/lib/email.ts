@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import { isProd } from "./config";
 import type { Locale } from "./i18n/config";
@@ -131,6 +132,90 @@ export async function sendCenterDecisionEmail(
     paragraphs: [c[decision].body.replace("{name}", centerName), ...(note ? [c.reason.replace("{note}", note)] : [])],
     cta: { label: c.cta, url },
   });
+}
+
+const invitationCopy = {
+  en: {
+    subject: "{center} gives you 30 days to prepare your dive exam",
+    p1: "{center} gives you 30 days of access to Okay Turtle, the practice tool for professional diving theory exams.",
+    p2: "Access: {tier}.",
+    p3: "Your 30 days start when you activate your access. This link is valid for 14 days.",
+    cta: "Activate my access",
+    outro: "If you do not know this dive center, you can ignore this email.",
+  },
+  fr: {
+    subject: "{center} t'offre 30 jours pour préparer ton examen de plongée",
+    p1: "{center} t'offre 30 jours d'accès à Okay Turtle, l'entraînement aux examens théoriques de plongée professionnelle.",
+    p2: "Accès : {tier}.",
+    p3: "Tes 30 jours commencent quand tu actives ton accès. Ce lien est valable 14 jours.",
+    cta: "Activer mon accès",
+    outro: "Si tu ne connais pas ce centre, ignore cet e-mail.",
+  },
+} as const;
+
+/** `key` : identifiant unique de cet envoi (empreinte du jeton), pour l'idempotence et pour signaler les échecs. */
+export type InvitationEmail = { to: string; locale: string; centerName: string; tierLabel: string; url: string; key: string };
+
+function invitationMessage(m: InvitationEmail) {
+  // Les autres langues n'ont pas encore de texte : l'anglais sert en attendant (docs/21, « E-mails »).
+  const c = m.locale === "fr" ? invitationCopy.fr : invitationCopy.en;
+  const fill = (x: string) => x.replace("{center}", m.centerName).replace("{tier}", m.tierLabel);
+  return { subject: fill(c.subject), paragraphs: [fill(c.p1), fill(c.p2), fill(c.p3)], cta: { label: c.cta, url: m.url }, outro: c.outro };
+}
+
+/**
+ * Invitations d'un centre, envoyées par lots de 100 (envoi groupé de Resend).
+ * Retourne les clés des messages qui n'ont pas pu partir, pour les marquer en échec.
+ */
+export async function sendInvitationEmails(messages: InvitationEmail[]): Promise<Set<string>> {
+  const failed = new Set<string>();
+  const key = process.env.RESEND_API_KEY;
+  if (!key) {
+    if (isProd) {
+      for (const m of messages) failed.add(m.key);
+      return failed;
+    }
+    for (const m of messages) {
+      const msg = invitationMessage(m);
+      console.log(`\n[dev e-mail] à ${m.to}\n${msg.subject}\n${msg.paragraphs.join("\n")}\n${m.url}\n`);
+    }
+    return failed;
+  }
+  const resend = new Resend(key);
+  for (let i = 0; i < messages.length; i += 100) {
+    const chunk = messages.slice(i, i + 100);
+    const payload = chunk.map((m) => {
+      const msg = invitationMessage(m);
+      const text = [...msg.paragraphs, msg.cta.url, msg.outro].join("\n\n");
+      const html = `<div style="font-family:system-ui,sans-serif;color:#213E6D;background:#FBE9D8;padding:32px">
+<div style="max-width:480px;margin:auto;background:#fff;border-radius:16px;padding:32px">
+<p style="font-size:20px;font-weight:700;margin:0 0 16px">Okay Turtle</p>
+${msg.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("\n")}
+<p style="margin:28px 0"><a href="${escapeHtml(msg.cta.url)}" style="background:#D25C46;color:#fff;font-weight:700;font-size:18px;text-decoration:none;padding:14px 24px;border-radius:999px">${escapeHtml(msg.cta.label)}</a></p>
+<p style="font-size:13px;color:#555">${escapeHtml(msg.outro)}</p>
+</div></div>`;
+      return { from: FROM(), to: m.to, subject: msg.subject, text, html };
+    });
+    try {
+      // Mode permissif : une adresse refusée n'empêche pas les autres de partir.
+      const { data, error } = await resend.batch.send(payload, {
+        batchValidation: "permissive",
+        // Chaque clé vient du jeton de l'invitation : un renvoi (nouveau jeton) n'est pas pris pour un doublon.
+        idempotencyKey: `invitations/${createHash("sha256").update(chunk.map((m) => m.key).join(",")).digest("hex")}`,
+      });
+      if (error || !data) {
+        for (const m of chunk) failed.add(m.key);
+        continue;
+      }
+      for (const e of (data as { errors?: { index: number }[] }).errors ?? []) {
+        const m = chunk[e.index];
+        if (m) failed.add(m.key);
+      }
+    } catch {
+      for (const m of chunk) failed.add(m.key);
+    }
+  }
+  return failed;
 }
 
 /** Alerte envoyée aux administrateurs à chaque connexion à l'admin. Aucun lien ni jeton dans ce message. */

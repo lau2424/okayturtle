@@ -15,7 +15,14 @@ export type EntitlementSource = "purchase" | "center" | "admin";
  */
 export async function openEntitlement(
   tx: Tx,
-  input: { userId: number; tier: AccessTier; source: EntitlementSource; orderId?: number | null },
+  input: {
+    userId: number;
+    tier: AccessTier;
+    source: EntitlementSource;
+    orderId?: number | null;
+    centerOrderId?: number | null;
+    centerInvitationId?: number | null;
+  },
 ): Promise<{ id: number; endsAt: Date } | null> {
   await tx.execute(sql`select id from users where id = ${input.userId} for update`);
   const now = new Date();
@@ -33,6 +40,8 @@ export async function openEntitlement(
       startsAt: window.startsAt,
       endsAt: window.endsAt,
       orderId: input.orderId ?? null,
+      centerOrderId: input.centerOrderId ?? null,
+      centerInvitationId: input.centerInvitationId ?? null,
     })
     .onConflictDoNothing()
     .returning({ id: schema.entitlements.id, endsAt: schema.entitlements.endsAt });

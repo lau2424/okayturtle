@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { applyCenterAction, closeCenterAction, type CenterFormState } from "@/app/center-actions";
+import { useState } from "react";
+import { applyCenterAction, closeCenterAction, sendInvitationsAction, type CenterFormState, type InviteFormState } from "@/app/center-actions";
 import type { FormState } from "@/app/actions";
 
 type ApplyLabels = {
@@ -74,6 +75,81 @@ export function CloseCenterForm({ lang, labels }: { lang: string; labels: { hint
       </div>
       {state?.error && <p className="notice notice-warn" role="alert">{state.error === "confirm" ? labels.confirm : labels.error}</p>}
       <button className="btn btn-light" type="submit" disabled={pending}>{labels.cta}</button>
+    </form>
+  );
+}
+
+type InviteLabels = {
+  tier: string; level: string; levelNone: string; locale: string; emails: string; submit: string; available: string;
+  sent: string; failed: string; rejected: string; reasons: Record<string, string>; errors: Record<string, string>;
+};
+
+/** Formulaire d'invitation (écran C6). Les niveaux proposés suivent le palier choisi. */
+export function InviteForm({
+  lang, tiers, levels, locales, defaults, labels,
+}: {
+  lang: string;
+  tiers: { key: "divemaster" | "instructor"; name: string; available: number }[];
+  levels: { publicId: string; name: string; federation: string; tier: string }[];
+  locales: { code: string; name: string }[];
+  defaults: { tier: string; locale: string };
+  labels: InviteLabels;
+}) {
+  const [state, action, pending] = useActionState<InviteFormState, FormData>(sendInvitationsAction, null);
+  const v = { level: "", emails: "", ...defaults, ...state?.values };
+  const [tier, setTier] = useState(v.tier);
+  // Une unité Divemaster ne prépare qu'aux niveaux Divemaster ; une unité moniteur couvre les deux.
+  const shown = levels.filter((l) => tier === "instructor" || l.tier === "divemaster");
+  const reason = (r: string) => labels.reasons[r] ?? r;
+  return (
+    <form key={state?.n ?? 0} action={action} className="stack">
+      <input type="hidden" name="lang" value={lang} />
+      <fieldset className="stack">
+        <legend className="label">{labels.tier}</legend>
+        {tiers.map((t) => (
+          <label key={t.key} className="flex items-center gap-2">
+            <input type="radio" name="tier" value={t.key} defaultChecked={v.tier === t.key} onChange={() => setTier(t.key)} />
+            <span>{t.name} <span className="muted text-sm">· {labels.available.replace("{n}", String(t.available))}</span></span>
+          </label>
+        ))}
+      </fieldset>
+      <div>
+        <label className="label" htmlFor="level">{labels.level}</label>
+        <select className="field" id="level" name="level" defaultValue={shown.some((l) => l.publicId === v.level) ? v.level : ""}>
+          <option value="">{labels.levelNone}</option>
+          {shown.map((l) => (<option key={l.publicId} value={l.publicId}>{l.federation} · {l.name}</option>))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="emailLocale">{labels.locale}</label>
+        <select className="field" id="emailLocale" name="emailLocale" defaultValue={v.locale}>
+          {locales.map((l) => (<option key={l.code} value={l.code}>{l.name}</option>))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="emails">{labels.emails}</label>
+        <textarea className="field min-h-40" id="emails" name="emails" required defaultValue={v.emails} dir="ltr" autoComplete="off" spellCheck={false} />
+      </div>
+      {state?.error && (
+        <p className="notice notice-warn" role="alert">
+          {(labels.errors[state.error] ?? labels.errors.generic).replace("{n}", String(state.missing ?? ""))}
+        </p>
+      )}
+      {state?.sent && (
+        <div className="notice" role="status">
+          <p>{labels.sent.replace("{n}", String(state.sent.length))}</p>
+          {state.failed && state.failed.length > 0 && (<p>{labels.failed} {state.failed.join(", ")}</p>)}
+        </div>
+      )}
+      {state?.rejected && state.rejected.length > 0 && (
+        <div className="notice notice-warn">
+          <p>{labels.rejected}</p>
+          <ul className="list-disc ps-6 break-all">
+            {state.rejected.map((r, i) => (<li key={i}>{r.email} : {reason(r.reason)}</li>))}
+          </ul>
+        </div>
+      )}
+      <button className="btn btn-primary" type="submit" disabled={pending}>{labels.submit}</button>
     </form>
   );
 }

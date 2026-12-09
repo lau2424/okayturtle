@@ -205,6 +205,9 @@ export const entitlements = pgTable("entitlements", {
   endsAt: ts("ends_at").notNull(),
   // unique : une commande ne peut ouvrir qu'un seul droit (idempotence)
   orderId: integer("order_id").unique().references(() => orders.id),
+  // Droit ouvert par une unité d'un centre : le lot débité, et l'invitation (unique : une activation, un droit).
+  centerOrderId: integer("center_order_id").references(() => centerOrders.id),
+  centerInvitationId: integer("center_invitation_id").unique().references(() => centerInvitations.id),
 });
 
 // ---------- Centres de plongée (docs/21-offre-centres.md) ----------
@@ -270,12 +273,52 @@ export const centerUnitMovements = pgTable(
     orderId: integer("order_id").references(() => centerOrders.id),
     // credit | activation | extension | refund_requested | refund_confirmed | refund_cancelled | expiry | gift | dispute
     kind: text("kind").notNull(),
+    invitationId: integer("invitation_id").references(() => centerInvitations.id),
     quantity: integer("quantity").notNull(), // signée : + crédit, - débit
     userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
     actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [index("center_unit_movements_center_idx").on(t.centerId)],
+);
+
+// Invitation envoyée par un centre à un élève. Le jeton n'est stocké que haché.
+// Une invitation « pending » dont la date est passée est expirée : l'état se lit aussi sur la date (règle 6 de docs/21).
+export const centerInvitations = pgTable(
+  "center_invitations",
+  {
+    id: serial("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    centerId: integer("center_id").notNull().references(() => diveCenters.id),
+    email: text("email").notNull(), // masquée si l'élève supprime son compte
+    emailCanonical: text("email_canonical").notNull(),
+    tier: text("tier").notNull(), // divemaster | instructor
+    levelId: integer("level_id").references(() => levels.id), // niveau prérempli par le centre, facultatif
+    locale: text("locale").notNull(), // langue de l'e-mail
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: ts("expires_at").notNull(),
+    status: text("status").notNull().default("pending"), // pending | activated | cancelled | failed
+    sentAt: ts("sent_at").notNull().defaultNow(),
+    reminderSentAt: ts("reminder_sent_at"),
+    activatedAt: ts("activated_at"),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    orderId: integer("order_id").references(() => centerOrders.id), // lot débité à l'activation
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("center_invitations_center_idx").on(t.centerId), index("center_invitations_email_idx").on(t.emailCanonical)],
+);
+
+// Lien entre un centre et un élève qui a activé une de ses invitations, avec l'accord de partage de progression.
+export const centerStudents = pgTable(
+  "center_students",
+  {
+    centerId: integer("center_id").notNull().references(() => diveCenters.id),
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    shareConsentAt: ts("share_consent_at"), // null : pas d'accord
+    shareRevokedAt: ts("share_revoked_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.centerId, t.userId] })],
 );
 
 export const stripeEvents = pgTable("stripe_events", {

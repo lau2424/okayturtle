@@ -19,7 +19,7 @@ import { AGE_RANGES, COUNTRIES, DIVE_COUNTS, GOALS, REFERRALS } from "@/lib/prof
 import { SESSION_COOKIE, canonicalEmail, isAllowedSessionSize, isProd } from "@/lib/config";
 import { hashToken } from "@/lib/ids";
 import { managesOpenCenter } from "@/lib/dal/centers";
-import { NEXT_COOKIE, parseNextTarget } from "@/lib/next-cookie";
+import { NEXT_COOKIE, nextTargetPath, parseNextTarget } from "@/lib/next-cookie";
 
 const LEVEL_COOKIE = "ot_level";
 const localeSchema = z.enum(locales);
@@ -61,7 +61,8 @@ export async function verifyAction(formData: FormData): Promise<void> {
   // Visiteur venu de la page des centres, ou gérant qui ne s'entraîne pas lui-même : espace centre.
   // (user est lu avant l'application du niveau en attente : un niveau tout juste choisi compte aussi.)
   const noLevel = !user?.levelId && !pending.success;
-  if (user && (next === "center" || (noLevel && (await managesOpenCenter(user.id))))) redirect(`/${locale}/center`);
+  if (user && next) redirect(nextTargetPath(next, locale));
+  if (user && noLevel && (await managesOpenCenter(user.id))) redirect(`/${locale}/center`);
   // Première connexion : écran de bienvenue facultatif, proposé une seule fois.
   redirect(user && (await profilePending(user.id)) ? `/${locale}/welcome` : `/${locale}/dashboard`);
 }
@@ -249,6 +250,13 @@ export async function deleteAccountAction(_prev: FormState, formData: FormData):
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
     await tx.delete(schema.magicTokens).where(eq(schema.magicTokens.userId, user.id));
     await tx.delete(schema.reports).where(eq(schema.reports.userId, user.id));
+    // Centres : le lien et l'accord de partage disparaissent ; l'adresse des invitations activées est masquée,
+    // le centre garde seulement la trace d'une unité utilisée.
+    await tx.delete(schema.centerStudents).where(eq(schema.centerStudents.userId, user.id));
+    await tx
+      .update(schema.centerInvitations)
+      .set({ email: anonymous, emailCanonical: anonymous })
+      .where(eq(schema.centerInvitations.userId, user.id));
     await tx
       .update(schema.users)
       // L'adresse canonique est conservée sous forme hachée : elle empêche de rejouer l'essai gratuit
