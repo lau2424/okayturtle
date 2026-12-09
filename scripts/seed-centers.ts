@@ -97,6 +97,12 @@ async function cleanup() {
   await db.delete(schema.magicTokens).where(inArray(schema.magicTokens.userId, users));
   await db.delete(schema.auditLog).where(inArray(schema.auditLog.actorUserId, users));
   if (centers.length) {
+    // Un compte hors démo a pu activer une invitation d'un centre de démo : son accès reste, détaché du lot et de l'invitation.
+    await db.execute(sql`
+      update entitlements set center_order_id = null, center_invitation_id = null
+      where center_order_id in (select id from center_orders where center_id in ${sql.raw(`(${centers.join(",")})`)})
+         or center_invitation_id in (select id from center_invitations where center_id in ${sql.raw(`(${centers.join(",")})`)})
+    `);
     await db.delete(schema.centerStudents).where(inArray(schema.centerStudents.centerId, centers));
     await db.delete(schema.centerUnitMovements).where(inArray(schema.centerUnitMovements.centerId, centers));
     await db.delete(schema.centerInvitations).where(inArray(schema.centerInvitations.centerId, centers));
