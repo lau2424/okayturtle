@@ -13,7 +13,8 @@
     "start": "Start free",
     "language": "Language",
     "soon": "soon",
-    "center": "Center"
+    "center": "Center",
+    "guide": "Guide"
   },
   "home": {
     "title": "Pass your dive pro theory exam. No narcosis required.",
@@ -30,7 +31,11 @@
     "s1": "Choose your agency and level",
     "s2": "Train in sessions of 20 or 30 questions",
     "s3": "Sit a timed mock exam",
-    "s4": "Fix your weak spots and go again"
+    "s4": "Fix your weak spots and go again",
+    "guideTag": "Free guide",
+    "guideTitle": "The free guide to pro diving theory",
+    "guideText": "Study method, agencies, recreational vs tec, physics, nitrox, calculations: 10 articles to prepare your exam, free to read, no account needed.",
+    "guideAll": "See all articles"
   },
   "start": {
     "fedTitle": "Which agency are you training with?",
@@ -266,7 +271,8 @@
     "terms": "Terms",
     "privacy": "Privacy",
     "imprint": "Legal notice",
-    "centers": "Dive centers"
+    "centers": "Dive centers",
+    "guide": "Guide"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -504,5 +510,18 @@
     "done": "Access added: {tier} for 30 days, offered by {center}.",
     "idLoginTitle": "Log in to continue",
     "idLogin": "Log in with the address that received the invitation, then open the link in the email again."
+  },
+  "guide": {
+    "title": "Free guide to pro diving theory",
+    "subtitle": "Ten articles to understand the method, the agencies and the theory that comes up in the exam. Free, no account needed.",
+    "tag": "Free guide",
+    "read": "Read the article",
+    "minutes": "{n} min read",
+    "photo": "Photo:",
+    "back": "All articles",
+    "more": "Keep reading",
+    "ctaButton": "Start for free",
+    "ctaSecondary": "See pricing",
+    "disclaimer": "General information, not official agency content. Prerequisites, standards and exam formats change: always check your agency's current documents."
   }
 }

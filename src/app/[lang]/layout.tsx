@@ -45,6 +45,7 @@ export default async function LangLayout({ children, params }: { children: React
                   // Masqué sur mobile, faute de place : la page Compte y mène, et le gérant arrive sur son espace à la connexion.
                   <Link className="btn btn-light btn-sm max-sm:hidden" href={`/${lang}/center`}>{t.nav.center}</Link>
                 )}
+                <Link className="btn btn-light btn-sm max-md:hidden" href={`/${lang}/guide`}>{t.nav.guide}</Link>
                 <Link className="btn btn-light btn-sm max-sm:hidden" href={`/${lang}/history`}>{t.nav.history}</Link>
                 <Link className="btn btn-light btn-sm" href={`/${lang}/account`}>{t.nav.account}</Link>
                 <form action={logoutAction} className="max-sm:hidden">
@@ -54,6 +55,7 @@ export default async function LangLayout({ children, params }: { children: React
               </>
             ) : (
               <>
+                <Link className="btn btn-light btn-sm" href={`/${lang}/guide`}>{t.nav.guide}</Link>
                 <Link className="btn btn-light btn-sm max-sm:hidden" href={`/${lang}/pricing`}>{t.nav.pricing}</Link>
                 <Link className="btn btn-light btn-sm" href={`/${lang}/login`}>{t.nav.login}</Link>
               </>
@@ -67,6 +69,7 @@ export default async function LangLayout({ children, params }: { children: React
             <p className="font-display text-lg">{t.brand.name} · {t.brand.tagline}</p>
             <p className="opacity-85 max-w-3xl">{t.footer.independent}</p>
             <p className="flex flex-wrap gap-x-5 gap-y-1">
+              <Link className="underline underline-offset-4" href={`/${lang}/guide`}>{t.footer.guide}</Link>
               <Link className="underline underline-offset-4" href={`/${lang}/legal/terms`}>{t.footer.terms}</Link>
               <Link className="underline underline-offset-4" href={`/${lang}/legal/privacy`}>{t.footer.privacy}</Link>
               <Link className="underline underline-offset-4" href={`/${lang}/legal/imprint`}>{t.footer.imprint}</Link>

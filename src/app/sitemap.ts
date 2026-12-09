@@ -1,10 +1,14 @@
 import type { MetadataRoute } from "next";
 import { appUrl } from "@/lib/config";
 import { translatedLocales } from "@/lib/i18n/config";
+import { GUIDE_SLUGS } from "@/lib/guide";
 
 // Seules les langues réellement traduites sont déclarées : les autres afficheraient
 // la même page en anglais, ce qu'un moteur de recherche lit comme du contenu dupliqué.
-const PAGES = ["", "/start", "/pricing", "/legal/terms", "/legal/privacy", "/legal/imprint", "/legal/centers", "/center"];
+const PAGES = [
+  "", "/start", "/pricing", "/guide", "/legal/terms", "/legal/privacy", "/legal/imprint", "/legal/centers", "/center",
+  ...GUIDE_SLUGS.map((slug) => `/guide/${slug}`),
+];
 
 // Rendu à la demande : l'adresse du site vient de l'environnement du serveur, pas de celui du build.
 export const dynamic = "force-dynamic";

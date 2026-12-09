@@ -13,7 +13,8 @@
     "start": "Commencer gratuitement",
     "language": "Langue",
     "soon": "bientôt",
-    "center": "Centre"
+    "center": "Centre",
+    "guide": "Guide"
   },
   "home": {
     "title": "Réussis ta théorie de plongeur pro. Sans narcose.",
@@ -30,7 +31,11 @@
     "s1": "Choisis ta fédération et ton niveau",
     "s2": "Entraîne-toi par séances de 20 ou 30 questions",
     "s3": "Passe un examen blanc chronométré",
-    "s4": "Corrige tes points faibles et recommence"
+    "s4": "Corrige tes points faibles et recommence",
+    "guideTag": "Guide gratuit",
+    "guideTitle": "Le guide gratuit de la théorie de plongée pro",
+    "guideText": "Méthode de révision, fédérations, récréatif ou tek, physique, nitrox, calculs : 10 articles pour préparer ton examen, en accès libre, sans compte.",
+    "guideAll": "Voir tous les articles"
   },
   "start": {
     "fedTitle": "Avec quelle fédération te formes-tu ?",
@@ -266,7 +271,8 @@
     "terms": "Conditions",
     "privacy": "Confidentialité",
     "imprint": "Mentions légales",
-    "centers": "Centres de plongée"
+    "centers": "Centres de plongée",
+    "guide": "Guide"
   },
   "errors": {
     "generic": "Quelque chose s'est mal passé. Réessaie.",
@@ -504,5 +510,18 @@
     "done": "Accès ajouté : {tier} pendant 30 jours, offert par {center}.",
     "idLoginTitle": "Connecte-toi pour continuer",
     "idLogin": "Connecte-toi avec l'adresse qui a reçu l'invitation, puis rouvre le lien de l'e-mail."
+  },
+  "guide": {
+    "title": "Le guide gratuit de la théorie de plongée pro",
+    "subtitle": "Dix articles pour comprendre la méthode, les fédérations et la théorie qui tombe à l'examen. Gratuit, sans compte.",
+    "tag": "Guide gratuit",
+    "read": "Lire l'article",
+    "minutes": "{n} min de lecture",
+    "photo": "Photo :",
+    "back": "Tous les articles",
+    "more": "À lire aussi",
+    "ctaButton": "Commencer gratuitement",
+    "ctaSecondary": "Voir les tarifs",
+    "disclaimer": "Information générale, pas un contenu officiel d'une fédération. Les prérequis, les standards et les formats d'examen évoluent : vérifie toujours les documents à jour de ton organisme."
   }
 }

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { pageContext, type LangParams } from "@/lib/page";
 import { Turtle } from "@/components/Turtle";
 import { IconArrow, IconChart, IconGauge, IconMask, WaveDivider } from "@/components/icons";
+import { GuideCard } from "@/components/Guide";
+import { getArticles } from "@/lib/guide";
 
 export default async function Home({ params }: LangParams) {
   const { lang, t } = await pageContext(params);
@@ -11,6 +13,7 @@ export default async function Home({ params }: LangParams) {
     { icon: <IconChart className="w-8 h-8" />, title: t.home.p3t, text: t.home.p3d, tone: "card-peach" },
   ];
   const steps = [t.home.s1, t.home.s2, t.home.s3, t.home.s4];
+  const featured = getArticles(lang).slice(0, 3);
 
   return (
     <>
@@ -54,6 +57,21 @@ export default async function Home({ params }: LangParams) {
           ))}
         </ol>
         <p><Link className="btn btn-primary" href={`/${lang}/start`}>{t.home.cta} <IconArrow /></Link></p>
+      </section>
+
+      <WaveDivider />
+      <section className="bg-sky py-12">
+        <div className="shell stack-lg">
+          <div className="stack max-w-3xl">
+            <p><span className="tag tag-orange">{t.home.guideTag}</span></p>
+            <h2>{t.home.guideTitle}</h2>
+            <p className="text-lg">{t.home.guideText}</p>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((article) => <GuideCard key={article.slug} article={article} lang={lang} t={t} />)}
+          </div>
+          <p><Link className="btn btn-light" href={`/${lang}/guide`}>{t.home.guideAll} <IconArrow /></Link></p>
+        </div>
       </section>
     </>
   );
