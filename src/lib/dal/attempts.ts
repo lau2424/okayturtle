@@ -682,7 +682,8 @@ export type DashboardStats = {
   readiness: { average: number; passPercent: number; exams: number } | null;
 };
 
-export async function getDashboardStats(user: CurrentUser, levelId: number): Promise<DashboardStats> {
+/** Statistiques d'un compte. Aussi lues par un centre, pour un élève qui partage sa progression (écran C8). */
+export async function getDashboardStats(user: { id: number }, levelId: number): Promise<DashboardStats> {
   // Scores par domaine : toutes fédérations confondues, car les questions de théorie sont communes.
   // Seules les questions auxquelles le candidat a réellement répondu comptent.
   const byDomain = await db.execute<{ code: string; correct: number; total: number }>(sql`

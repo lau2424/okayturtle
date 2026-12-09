@@ -49,8 +49,8 @@ const stamp = Date.now();
 const studentNew = `e2e-centre-eleve-${stamp}@flow.test`;
 const studentOld = `e2e-centre-ancien-${stamp}@flow.test`;
 const studentGone = `e2e-centre-annule-${stamp}@flow.test`;
-const [oldUser] = await sql`insert into users (public_id, email, email_canonical, verified_at, locale, profile_asked_at)
-  values (${pid()}, ${studentOld}, ${studentOld}, now(), 'fr', now()) returning id`;
+const [oldUser] = await sql`insert into users (public_id, email, email_canonical, verified_at, locale, profile_asked_at, level_id)
+  values (${pid()}, ${studentOld}, ${studentOld}, now(), 'fr', now(), (select id from levels where tier = 'instructor' and active order by id limit 1)) returning id`;
 
 let browser;
 try {
@@ -252,11 +252,26 @@ try {
   ok("compte élève : partage activé", true);
   await page.goto(BASE + "/fr/center/students");
   ok("élèves : le centre voit le nouvel accord", (await page.getByRole("listitem").filter({ hasText: studentOld }).textContent()).includes("Partage sa progression"));
+
+  // Progression de l'élève (étape 5, écran C8).
+  await page.getByRole("link", { name: `Voir la progression : ${studentOld}` }).click();
+  await page.getByRole("heading", { name: studentOld }).waitFor();
+  const progText = await page.textContent("main");
+  ok("progression : scores, examens blancs et indicateur affichés", progText.includes("Scores par domaine") && progText.includes("Examens blancs") && progText.includes("Prêt pour l'examen ?"));
+  ok("progression : pas de débordement horizontal sur mobile", await noOverflow(page));
+  await shot(page, "c11-progression");
+  const progressUrl = page.url();
   await op.goto(BASE + "/fr/account");
   await op.getByRole("button", { name: "Arrêter le partage : Centre E2E" }).click();
   await op.getByText("Centre E2E ne voit pas ta progression.").waitFor();
-  await page.reload();
+  await page.goto(BASE + "/fr/center/students");
   ok("élèves : retrait de l'accord visible tout de suite", (await page.getByRole("listitem").filter({ hasText: studentOld }).textContent()).includes("Ne partage pas"));
+  await page.goto(progressUrl);
+  const offText = await page.textContent("main");
+  ok("progression : accord retiré, plus rien de la progression", offText.includes("ne partage pas sa progression") && !offText.includes("Scores par domaine") && !offText.includes("Examens blancs"));
+  const before404 = problems.length;
+  ok("progression : élève d'un autre centre introuvable", (await page.goto(BASE + "/fr/center/students/inconnu"))?.status() === 404);
+  problems.splice(before404); // le 404 attendu s'inscrit aussi dans la console
   await page.goto(BASE + "/fr/center");
 
   // Fermeture.

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { ACCESS_DAYS, appUrl } from "../config";
 import { audit } from "../audit";
@@ -7,6 +7,10 @@ import { sendAccessExtendedEmail } from "../email";
 import { effectiveStart, type AccessTier } from "../access-window";
 import { getCenterStock, lockCenter, takeUnit } from "./center-stock";
 import { openEntitlement } from "./entitlements";
+import { getDashboardStats, type DashboardStats } from "./attempts";
+import { getLevelSummary, listDomainsForLevel, type LevelSummary } from "./catalog";
+import type { InvitationState } from "./center-invitations";
+import { percent } from "../scoring";
 
 // Élèves d'un centre, prolongation, et vue de l'élève sur ses centres (étape 4 de docs/21, règles 27 à 33).
 // Aucune fonction de ce fichier ne lit la session : les actions passent l'identité du compte connecté.
@@ -85,6 +89,97 @@ export async function extendStudent(centerId: number, actorUserId: number, userP
     console.error("E-mail de prolongation non envoyé", e);
   }
   return { ok: true, endsAt: result.endsAt };
+}
+
+// ---------- Progression d'un élève (écran C8) ----------
+
+export type StudentInvitationLine = { tier: AccessTier; state: InvitationState; sentAt: Date; activatedAt: Date | null };
+
+type StudentBase = {
+  email: string;
+  since: Date;
+  offeredEndsAt: Date | null;
+  offeredTier: AccessTier | null;
+  invitations: StudentInvitationLine[];
+};
+
+export type StudentProgress =
+  | (StudentBase & { sharing: false })
+  | (StudentBase & {
+      sharing: true;
+      level: LevelSummary | null; // niveau actuel de l'élève, qui peut avoir changé depuis l'invitation (règle 30)
+      domains: { code: string; correct: number; total: number }[]; // domaines du niveau, dans l'ordre de l'examen
+      readiness: DashboardStats["readiness"];
+      exams: { finishedAt: Date; percent: number; passed: boolean | null }[];
+      lastActivity: Date | null;
+    });
+
+/**
+ * Fiche d'un élève vue par son centre. Le lien centre-élève est vérifié, et l'accord aussi, côté serveur à chaque lecture :
+ * sans accord actif, aucune donnée de progression n'est lue ni renvoyée (règles 31 et 32, section Sécurité).
+ */
+export async function getStudentProgress(centerId: number, userPublicId: string): Promise<StudentProgress | null> {
+  const [s] = await db
+    .select({
+      userId: schema.users.id, email: schema.users.email, levelId: schema.users.levelId, since: schema.centerStudents.createdAt,
+      consentAt: schema.centerStudents.shareConsentAt, revokedAt: schema.centerStudents.shareRevokedAt,
+    })
+    .from(schema.centerStudents)
+    .innerJoin(schema.users, eq(schema.users.id, schema.centerStudents.userId))
+    .where(and(eq(schema.centerStudents.centerId, centerId), eq(schema.users.publicId, userPublicId)))
+    .limit(1);
+  if (!s) return null;
+
+  const [offered] = await db
+    .select({ tier: schema.entitlements.tier, endsAt: schema.entitlements.endsAt })
+    .from(schema.entitlements)
+    .innerJoin(schema.centerOrders, eq(schema.centerOrders.id, schema.entitlements.centerOrderId))
+    .where(and(eq(schema.centerOrders.centerId, centerId), eq(schema.entitlements.userId, s.userId)))
+    .orderBy(desc(schema.entitlements.endsAt))
+    .limit(1);
+  const invitations = await db
+    .select({ tier: schema.centerInvitations.tier, status: schema.centerInvitations.status, expiresAt: schema.centerInvitations.expiresAt, sentAt: schema.centerInvitations.sentAt, activatedAt: schema.centerInvitations.activatedAt })
+    .from(schema.centerInvitations)
+    .where(and(eq(schema.centerInvitations.centerId, centerId), eq(schema.centerInvitations.userId, s.userId)))
+    .orderBy(desc(schema.centerInvitations.sentAt));
+  const now = Date.now();
+  const base: StudentBase = {
+    email: s.email, since: s.since, offeredEndsAt: offered?.endsAt ?? null, offeredTier: (offered?.tier as AccessTier) ?? null,
+    invitations: invitations.map((i) => ({
+      tier: i.tier as AccessTier, sentAt: i.sentAt, activatedAt: i.activatedAt,
+      state: i.status === "pending" && i.expiresAt.getTime() <= now ? "expired" : (i.status as InvitationState),
+    })),
+  };
+  if (!shareActive(s.consentAt, s.revokedAt)) return { ...base, sharing: false };
+
+  const level = await getLevelSummary(s.levelId);
+  const [stats, levelDomains, examRows, last] = await Promise.all([
+    level ? getDashboardStats({ id: s.userId }, level.levelId) : null,
+    level ? listDomainsForLevel(level.levelId) : [],
+    level
+      ? db
+          .select({ finishedAt: schema.attempts.finishedAt, correct: schema.attempts.correctCount, size: schema.attempts.size, passPercent: schema.attempts.passPercent })
+          .from(schema.attempts)
+          .where(and(eq(schema.attempts.userId, s.userId), eq(schema.attempts.levelId, level.levelId), eq(schema.attempts.kind, "exam"), isNotNull(schema.attempts.finishedAt)))
+          .orderBy(desc(schema.attempts.finishedAt))
+          .limit(10)
+      : [],
+    db.execute<{ at: Date | null }>(sql`
+      select max(coalesce(aq.answered_at, a.started_at)) as at
+      from attempts a left join attempt_questions aq on aq.attempt_id = a.id
+      where a.user_id = ${s.userId}
+    `),
+  ]);
+  const domains = levelDomains.map((d) => {
+    const x = stats?.byDomain.find((b) => b.code === d.code);
+    return { code: d.code, correct: x?.correct ?? 0, total: x?.total ?? 0 };
+  });
+  const exams = examRows.map((e) => {
+    const pct = percent(e.correct ?? 0, e.size);
+    return { finishedAt: e.finishedAt!, percent: pct, passed: e.passPercent !== null ? pct >= e.passPercent : null };
+  });
+  const at = last[0]?.at;
+  return { ...base, sharing: true, level, domains, readiness: stats?.readiness ?? null, exams, lastActivity: at ? new Date(at) : null };
 }
 
 // ---------- Côté élève ----------

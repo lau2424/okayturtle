@@ -45,7 +45,7 @@ export async function GET() {
     .where(eq(schema.diveCenters.managerUserId, user.id));
   // Centres qui m'ont offert un accès, et accord de partage de progression avec chacun.
   const centers = await db
-    .select({ center: schema.diveCenters.name, since: schema.centerStudents.createdAt, progressSharedSince: schema.centerStudents.shareConsentAt })
+    .select({ center: schema.diveCenters.name, since: schema.centerStudents.createdAt, progressSharedSince: schema.centerStudents.shareConsentAt, progressSharingStoppedAt: schema.centerStudents.shareRevokedAt })
     .from(schema.centerStudents)
     .innerJoin(schema.diveCenters, eq(schema.diveCenters.id, schema.centerStudents.centerId))
     .where(eq(schema.centerStudents.userId, user.id));

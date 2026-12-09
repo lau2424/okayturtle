@@ -16,7 +16,7 @@ import { getCenterStock } from "../src/lib/dal/center-stock";
 import { handleStripeEvent } from "../src/lib/dal/billing";
 import { activateInvitation, cancelInvitation, getInvitationByPublicId, getInvitationByToken, listCenterInvitations, resendInvitation, sendInvitations } from "../src/lib/dal/center-invitations";
 import { parseInviteList } from "../src/lib/invite-list";
-import { extendStudent, listCenterStudents, listMyAccessPeriods, listMyCenters, setShareConsent } from "../src/lib/dal/center-students";
+import { extendStudent, getStudentProgress, listCenterStudents, listMyAccessPeriods, listMyCenters, setShareConsent } from "../src/lib/dal/center-students";
 import { hashToken } from "../src/lib/ids";
 
 let failures = 0;
@@ -419,6 +419,39 @@ async function main() {
   await setShareConsent(student1.id, my1[0].centerPublicId, true);
   check("nouvel accord : partage rétabli", (await listMyCenters(student1.id))[0].sharing);
   check("accord pour un centre sans lien : sans effet", (await setShareConsent(student1.id, buyerCenter.publicId, true)) && (await listMyCenters(student1.id)).length === 1);
+
+  // --- Étape 5 : progression vue par le centre (écran C8) ---
+  // Un examen blanc terminé pour eleve1, au niveau appliqué par l'invitation : 15 bonnes réponses sur 20, seuil 75 %.
+  const [q1] = await db.execute<{ qid: number; vid: number }>(sql`
+    select q.id as qid, v.id as vid from questions q
+    join question_variants v on v.question_id = q.id
+    join question_scopes s on s.question_id = q.id and s.level_id = ${student1.levelId}
+    where q.status = 'validated' limit 1
+  `);
+  const [exam1] = await db.insert(schema.attempts).values({
+    publicId: newPublicId(), userId: student1.id, levelId: student1.levelId!, kind: "exam", locale: "fr", units: "metric",
+    size: 20, passPercent: 75, finishedAt: new Date(), correctCount: 15,
+  }).returning();
+  await db.insert(schema.attemptQuestions).values({
+    attemptId: exam1.id, position: 0, questionId: Number(q1.qid), variantId: Number(q1.vid), choiceOrder: [], answerChoiceId: 1, isCorrect: true, answeredAt: new Date(),
+  });
+  const prog1 = await getStudentProgress(hc, student1.publicId);
+  check("progression : visible avec l'accord", prog1?.sharing === true);
+  if (prog1?.sharing) {
+    check("progression : niveau actuel de l'élève", prog1.level?.levelId === student1.levelId);
+    check("progression : examen blanc et indicateur « prêt »", prog1.exams.length === 1 && prog1.exams[0].percent === 75 && prog1.exams[0].passed === true && prog1.readiness?.average === 75);
+    check("progression : scores par domaine du niveau", prog1.domains.length > 0 && prog1.domains.reduce((s, d) => s + d.total, 0) === 1);
+    check("progression : dernière activité", prog1.lastActivity !== null && Date.now() - prog1.lastActivity.getTime() < 60_000);
+  }
+  await setShareConsent(student1.id, my1[0].centerPublicId, false);
+  const prog1off = await getStudentProgress(hc, student1.publicId);
+  check("progression : accord retiré, aucune donnée de progression renvoyée",
+    prog1off?.sharing === false && !("domains" in prog1off) && !("exams" in prog1off) && !("readiness" in prog1off) && !("level" in prog1off));
+  check("progression : sans accord, l'état de l'invitation reste visible", prog1off?.invitations.length === 1 && prog1off.invitations[0].state === "activated");
+  await setShareConsent(student1.id, my1[0].centerPublicId, true);
+  check("progression : jamais visible par un autre centre", (await getStudentProgress(buyerCenter.id, student1.publicId)) === null);
+  check("progression : élève qui n'a jamais donné d'accord", (await getStudentProgress(hc, student3.publicId))?.sharing === false);
+  check("progression : compte qui n'est pas élève du centre", (await getStudentProgress(hc, buyer.publicId)) === null);
 
   await applyCenterDecision(adminRow.id, hostPid, "suspend", "Contrôle");
   const extSusp = await extendStudent(hc, host.id, student3.publicId, "divemaster");

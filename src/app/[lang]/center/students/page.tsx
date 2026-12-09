@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
 }
 
 // Écran C7, partie élèves : ceux qui ont activé une invitation du centre, avec prolongation.
-// La progression (C8) viendra à l'étape 5 ; sans accord, le centre ne voit que ces lignes (règle 32).
+// La progression (C8) est sur la fiche de l'élève, seulement avec son accord (règle 32).
 export default async function StudentsPage({
   params, searchParams,
 }: { params: Promise<{ lang: string }>; searchParams: Promise<{ m?: string; until?: string }> }) {
@@ -60,7 +60,13 @@ export default async function StudentsPage({
                     {" · "}{c.since.replace("{date}", formatDate(s.since, lang))}
                     {" · "}{c.unitsUsed.replace("{n}", String(s.unitsUsed))}
                   </p>
-                  <p className="text-sm">{s.sharing ? c.sharingOn : c.sharingOff}</p>
+                  <p className="text-sm">
+                    {s.sharing ? c.sharingOn : c.sharingOff}
+                    {" · "}
+                    <Link className="link" href={`/${lang}/center/students/${s.userPublicId}`} aria-label={`${c.progressLink} : ${s.email}`}>
+                      {s.sharing ? c.progressLink : c.studentInvitations}
+                    </Link>
+                  </p>
                 </div>
                 {s.extendable && (
                   <ExtendForm lang={lang} student={s.userPublicId} email={s.email} tiers={tiers} labels={{ extend: c.extend, tier: c.extendTier }} />
