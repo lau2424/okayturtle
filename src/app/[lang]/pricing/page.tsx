@@ -10,7 +10,7 @@ import { IconCheck } from "@/components/icons";
 
 export async function generateMetadata({ params }: LangParams): Promise<Metadata> {
   const { t } = await pageContext(params);
-  return { title: t.nav.pricing, description: t.pricing.subtitle };
+  return { title: t.seo.pricingTitle, description: t.pricing.subtitle };
 }
 
 export default async function PricingPage({ params, searchParams }: LangParams & { searchParams: Promise<{ e?: string }> }) {

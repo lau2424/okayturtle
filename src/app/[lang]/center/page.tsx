@@ -16,7 +16,9 @@ import { Turtle } from "@/components/Turtle";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { t } = await pageContext(params);
-  return { title: t.center.title };
+  // Visiteur : la page présente l'offre aux centres. Connecté : c'est l'espace du gérant.
+  const user = await getCurrentUser();
+  return { title: user ? t.center.title : t.seo.centerTitle, description: t.center.intro };
 }
 
 export default async function CenterPage({

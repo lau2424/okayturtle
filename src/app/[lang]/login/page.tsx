@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pageContext } from "@/lib/page";
 import { getCurrentUser } from "@/lib/dal/auth";
 import { LoginForm } from "@/components/LoginForm";
 import { Turtle } from "@/components/Turtle";
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { t } = await pageContext(params);
+  // Formulaire sans contenu propre : explorable, mais pas indexé.
+  return { title: t.nav.login, robots: { index: false, follow: true } };
+}
 
 export default async function LoginPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ e?: string }> }) {
   const { lang, t } = await pageContext(params);

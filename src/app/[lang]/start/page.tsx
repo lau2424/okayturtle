@@ -6,7 +6,7 @@ import { IconArrow } from "@/components/icons";
 
 export async function generateMetadata({ params }: LangParams): Promise<Metadata> {
   const { t } = await pageContext(params);
-  return { title: t.start.fedTitle, description: t.start.fedHint };
+  return { title: t.seo.startTitle, description: t.seo.startDesc };
 }
 
 export default async function StartPage({ params }: LangParams) {
@@ -22,7 +22,7 @@ export default async function StartPage({ params }: LangParams) {
       <ul className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {federations.map((f) => (
           <li key={f.publicId}>
-            <Link href={`/${lang}/start/${f.publicId}`} className="card card-flat flex flex-col gap-1 no-underline hover:bg-sky h-full">
+            <Link href={`/${lang}/start/${f.code}`} className="card card-flat flex flex-col gap-1 no-underline hover:bg-sky h-full">
               <span className="font-display text-2xl font-semibold">{f.name}</span>
               <span className="muted text-sm">{f.scope}</span>
               {f.standardsReady && <span className="text-sm font-bold">{t.start.standardsReady}</span>}

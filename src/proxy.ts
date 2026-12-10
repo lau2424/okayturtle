@@ -27,6 +27,13 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const first = pathname.split("/")[1] ?? "";
 
+  // Langue écrite en majuscules (/EN/guide) : même page, adresse en minuscules.
+  if (first !== first.toLowerCase() && isLocale(first.toLowerCase())) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${first.toLowerCase()}${pathname.slice(first.length + 1)}`;
+    return NextResponse.redirect(url, 308);
+  }
+
   if (first !== "admin" && !isLocale(first)) {
     const locale = pickLocale(request.headers.get("accept-language")) ?? defaultLocale;
     const url = request.nextUrl.clone();
@@ -50,7 +57,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!api|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|robots.txt|sitemap.xml|icon.svg|apple-icon.png|icons/).*)",
+      source: "/((?!api|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|robots.txt|sitemap.xml|llms.txt|icon.svg|apple-icon.png|icons/).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

@@ -1,9 +1,20 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { pageContext, type LangParams } from "@/lib/page";
 import { Turtle } from "@/components/Turtle";
 import { IconArrow, IconChart, IconGauge, IconMask, WaveDivider } from "@/components/icons";
 import { GuideCard } from "@/components/Guide";
 import { getArticles } from "@/lib/guide";
+import { OFFERS } from "@/lib/offers";
+import { absoluteUrl, publisherLd } from "@/lib/seo";
+import { uiLocale } from "@/lib/i18n/config";
+import { JsonLd } from "@/components/JsonLd";
+
+export async function generateMetadata({ params }: LangParams): Promise<Metadata> {
+  const { t } = await pageContext(params);
+  return { title: { absolute: t.seo.homeTitle } };
+}
+
 
 export default async function Home({ params }: LangParams) {
   const { lang, t } = await pageContext(params);
@@ -15,8 +26,32 @@ export default async function Home({ params }: LangParams) {
   const steps = [t.home.s1, t.home.s2, t.home.s3, t.home.s4];
   const featured = getArticles(lang).slice(0, 3);
 
+  const home = absoluteUrl(`/${uiLocale(lang)}`);
+  const structured = {
+    "@graph": [
+      publisherLd(),
+      { "@type": "WebSite", "@id": absoluteUrl("/#website"), url: home, name: t.brand.name, inLanguage: uiLocale(lang), publisher: { "@id": absoluteUrl("/#organization") } },
+      {
+        "@type": "WebApplication",
+        name: t.brand.name,
+        url: home,
+        description: t.home.subtitle,
+        applicationCategory: "EducationalApplication",
+        operatingSystem: "Web",
+        inLanguage: uiLocale(lang),
+        publisher: { "@id": absoluteUrl("/#organization") },
+        // Prix affichés sur la page Tarifs : accès de 30 jours, paiement unique.
+        offers: [
+          { "@type": "Offer", name: t.pricing.dm, price: (OFFERS.divemaster.amountCents / 100).toFixed(2), priceCurrency: OFFERS.divemaster.currency, url: absoluteUrl(`/${uiLocale(lang)}/pricing`) },
+          { "@type": "Offer", name: t.pricing.instructor, price: (OFFERS.instructor.amountCents / 100).toFixed(2), priceCurrency: OFFERS.instructor.currency, url: absoluteUrl(`/${uiLocale(lang)}/pricing`) },
+        ],
+      },
+    ],
+  };
+
   return (
     <>
+      <JsonLd data={structured} />
       <section className="shell grid gap-8 md:grid-cols-[1.25fr_1fr] items-center pt-6 pb-10">
         <div className="stack">
           <p><span className="tag tag-orange">{t.pricing.dm} · {t.pricing.instructor}</span></p>

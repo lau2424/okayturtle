@@ -535,6 +535,17 @@
     "more": "Keep reading",
     "ctaButton": "Start for free",
     "ctaSecondary": "See pricing",
-    "disclaimer": "General information, not official agency content. Prerequisites, standards and exam formats change: always check your agency's current documents."
+    "disclaimer": "General information, not official agency content. Prerequisites, standards and exam formats change: always check your agency's current documents.",
+    "updated": "Updated {date}"
+  },
+  "seo": {
+    "homeTitle": "Divemaster & Instructor Theory Exam Practice · Okay Turtle",
+    "startTitle": "Choose your diving agency and level",
+    "startDesc": "Pick your diving agency and level, Divemaster or Instructor. Practice questions and timed mock exams follow your exam's question count, time limit and pass mark.",
+    "fedDesc": "Preparing a pro-level theory exam with {fed}? Choose your level to train with practice questions and timed mock exams.",
+    "pricingTitle": "Pricing: 30-day access, no subscription",
+    "centerTitle": "Dive centers: exam prep for your students",
+    "fedIntro": "Training with {fed}? Choose your level to start with free practice questions. Okay Turtle is an independent tool, not affiliated with or endorsed by {fed}.",
+    "fedTitle": "{fed} theory exam practice: choose your level"
   }
 }

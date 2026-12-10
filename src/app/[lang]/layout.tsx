@@ -7,6 +7,7 @@ import "../globals.css";
 import { headers } from "next/headers";
 import { defaultLocale, dirOf, translatedLocales, uiLocale } from "@/lib/i18n/config";
 import { appUrl } from "@/lib/config";
+import { OG_IMAGE, ogLocale } from "@/lib/seo";
 import { pageContext } from "@/lib/page";
 import { getCurrentUser } from "@/lib/dal/auth";
 import { getMyCenter } from "@/lib/dal/centers";
@@ -26,8 +27,20 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const shown = uiLocale(lang);
   const base = appUrl();
   return {
+    metadataBase: new URL(base),
+    applicationName: t.brand.name,
     title: { default: t.brand.name, template: `%s · ${t.brand.name}` },
     description: t.home.subtitle,
+    // Valeurs de partage par défaut : une page qui ne définit pas les siennes en hérite,
+    // et le titre comme la description de partage reprennent alors ceux de la page.
+    openGraph: {
+      type: "website",
+      siteName: t.brand.name,
+      locale: ogLocale(shown),
+      images: [OG_IMAGE],
+      ...(rest !== null ? { url: `${base}/${shown}${rest}` } : {}),
+    },
+    twitter: { card: "summary_large_image" },
     // Une langue pas encore traduite affiche la page anglaise : elle n'est pas indexée et renvoie vers l'anglais.
     ...(shown !== lang ? { robots: { index: false, follow: true } } : {}),
     ...(rest !== null

@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { cache } from "react";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { isProd } from "../config";
 import type { CurrentUser } from "./auth";
@@ -32,14 +33,14 @@ export type FormatDTO = {
 export async function listFederations() {
   const [rows, ready] = await Promise.all([
     db
-      .select({ id: schema.federations.id, publicId: schema.federations.publicId, name: schema.federations.name, scope: schema.federations.scope })
+      .select({ id: schema.federations.id, publicId: schema.federations.publicId, code: schema.federations.code, name: schema.federations.name, scope: schema.federations.scope })
       .from(schema.federations)
       .where(eq(schema.federations.active, true))
       .orderBy(asc(schema.federations.id)),
     federationsWithStandards(),
   ]);
   // L'identifiant interne ne sort pas d'ici.
-  return rows.map((r) => ({ publicId: r.publicId, name: r.name, scope: r.scope, standardsReady: ready.has(r.id) }));
+  return rows.map((r) => ({ publicId: r.publicId, code: r.code, name: r.name, scope: r.scope, standardsReady: ready.has(r.id) }));
 }
 
 async function formatForLevel(levelId: number): Promise<FormatDTO | null> {
@@ -57,11 +58,15 @@ async function formatForLevel(levelId: number): Promise<FormatDTO | null> {
   };
 }
 
-export async function getFederationWithLevels(federationPublicId: string) {
+/**
+ * Fédération et ses niveaux, trouvée par son code (adresse lisible : /start/padi) ou par son identifiant public
+ * (anciennes adresses). Mis en cache le temps d'une requête : la page et ses métadonnées lisent la même fiche.
+ */
+export const getFederationWithLevels = cache(async (codeOrPublicId: string) => {
   const [fed] = await db
     .select()
     .from(schema.federations)
-    .where(and(eq(schema.federations.publicId, federationPublicId), eq(schema.federations.active, true)))
+    .where(and(or(eq(schema.federations.code, codeOrPublicId), eq(schema.federations.publicId, codeOrPublicId)), eq(schema.federations.active, true)))
     .limit(1);
   if (!fed) return null;
   const levels = await db
@@ -78,8 +83,8 @@ export async function getFederationWithLevels(federationPublicId: string) {
       format: await formatForLevel(l.id),
     });
   }
-  return { name: fed.name, standardsReady: (await federationsWithStandards()).has(fed.id), levels: out };
-}
+  return { code: fed.code, name: fed.name, standardsReady: (await federationsWithStandards()).has(fed.id), levels: out };
+});
 
 /** Enregistre le niveau choisi par l'utilisateur connecté. */
 export async function setUserLevel(user: CurrentUser, levelPublicId: string): Promise<boolean> {

@@ -535,6 +535,17 @@
     "more": "À lire aussi",
     "ctaButton": "Commencer gratuitement",
     "ctaSecondary": "Voir les tarifs",
-    "disclaimer": "Information générale, pas un contenu officiel d'une fédération. Les prérequis, les standards et les formats d'examen évoluent : vérifie toujours les documents à jour de ton organisme."
+    "disclaimer": "Information générale, pas un contenu officiel d'une fédération. Les prérequis, les standards et les formats d'examen évoluent : vérifie toujours les documents à jour de ton organisme.",
+    "updated": "Mis à jour le {date}"
+  },
+  "seo": {
+    "homeTitle": "Examen théorique Divemaster et moniteur · Okay Turtle",
+    "startTitle": "Choisis ta fédération de plongée et ton niveau",
+    "startDesc": "Choisis ta fédération et ton niveau, Divemaster ou moniteur. Questions et examens blancs chronométrés suivent le format de ton examen : durée, seuil de réussite.",
+    "fedDesc": "Tu prépares un examen théorique de niveau pro avec {fed} ? Choisis ton niveau pour t'entraîner avec des questions et des examens blancs chronométrés.",
+    "pricingTitle": "Tarifs : accès 30 jours, sans abonnement",
+    "centerTitle": "Centres de plongée : des accès pour tes élèves",
+    "fedIntro": "Tu te formes avec {fed} ? Choisis ton niveau pour commencer avec des questions d'entraînement gratuites. Okay Turtle est un outil indépendant, ni affilié à {fed} ni approuvé par elle.",
+    "fedTitle": "Examen théorique {fed} : choisis ton niveau"
   }
 }

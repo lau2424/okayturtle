@@ -9,6 +9,8 @@ import { parseInviteList } from "../src/lib/invite-list";
 import { nextTargetPath, parseNextTarget } from "../src/lib/next-cookie";
 import { isPackSize, packTotalCents, unitPriceCents, unitsExpireAt, type PackSize } from "../src/lib/center-offers";
 import { mockQuestions } from "../scripts/mock-questions";
+import { robotsDisallow } from "../src/lib/robots-rules";
+import { GUIDE_SLUGS } from "../src/lib/guide/catalog";
 import en from "../src/lib/i18n/dictionaries/en.json";
 import fr from "../src/lib/i18n/dictionaries/fr.json";
 
@@ -219,5 +221,26 @@ describe("début effectif d'un droit", () => {
   });
   it("Divemaster offert pendant un moniteur jusqu'au 7 janvier : commence le 7 janvier", () => {
     expect(effectiveStart(d("2026-12-09"), d("2027-02-06"), 30)).toEqual(d("2027-01-07"));
+  });
+});
+
+describe("robots.txt", () => {
+  // Même lecture que les moteurs de recherche : préfixe, « * » couvre toute suite de caractères, « $ » marque la fin.
+  const blocked = (path: string) =>
+    robotsDisallow().some((rule) => new RegExp("^" + rule.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*").replace(/\\\$$/, "$")).test(path));
+
+  it("laisse passer toutes les pages publiques, dont chaque article du guide", () => {
+    const pages = ["", "/start", "/start/padi", "/pricing", "/center", "/login", "/guide", "/legal/terms", "/legal/centers", ...GUIDE_SLUGS.map((s) => `/guide/${s}`)];
+    for (const lang of ["en", "fr"]) for (const page of pages) expect(blocked(`/${lang}${page}`), `/${lang}${page}`).toBe(false);
+  });
+
+  it("bloque les pages privées dans toutes les langues", () => {
+    for (const lang of ["en", "fr", "ar"]) {
+      for (const page of ["/dashboard", "/account", "/history", "/exam", "/practice", "/attempt/abc", "/checkout/return", "/login/verify", "/center/buy", "/invite", "/welcome"]) {
+        expect(blocked(`/${lang}${page}`), `/${lang}${page}`).toBe(true);
+      }
+    }
+    expect(blocked("/admin")).toBe(true);
+    expect(blocked("/api/cron/hourly")).toBe(true);
   });
 });

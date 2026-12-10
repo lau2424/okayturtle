@@ -1,15 +1,26 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { pageContext } from "@/lib/page";
 import { getFederationWithLevels } from "@/lib/dal/catalog";
 import { chooseLevelAction } from "../../../actions";
 import { IconBack, IconClock, IconFlag, IconShell } from "@/components/icons";
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string; fed: string }> }): Promise<Metadata> {
+  const { t } = await pageContext(params);
+  const { fed } = await params;
+  const federation = await getFederationWithLevels(fed);
+  if (!federation) return {};
+  return { title: t.seo.fedTitle.replace("{fed}", federation.name), description: t.seo.fedDesc.replace("{fed}", federation.name) };
+}
 
 export default async function LevelsPage({ params }: { params: Promise<{ lang: string; fed: string }> }) {
   const { lang, t } = await pageContext(params);
   const { fed } = await params;
   const federation = await getFederationWithLevels(fed);
   if (!federation) notFound();
+  // Ancienne adresse (identifiant public) : redirigée vers l'adresse lisible.
+  if (fed !== federation.code) permanentRedirect(`/${lang}/start/${federation.code}`);
 
   return (
     <section className="shell stack-lg pt-4">
@@ -17,6 +28,7 @@ export default async function LevelsPage({ params }: { params: Promise<{ lang: s
       <div className="stack">
         <p><span className="tag tag-sky">{federation.name}</span></p>
         <h1>{t.start.levelTitle}</h1>
+        <p className="max-w-3xl">{t.seo.fedIntro.replaceAll("{fed}", federation.name)}</p>
         {federation.standardsReady && <p className="muted">{t.start.standardsReady}</p>}
       </div>
       <div className="grid gap-5 md:grid-cols-2">

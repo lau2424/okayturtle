@@ -111,3 +111,7 @@ export function readingMinutes(text: ArticleText): number {
 }
 
 export const GUIDE_SLUGS: readonly string[] = ARTICLES.map((a) => a.slug);
+
+/** Dates du guide (AAAA-MM-JJ) : première publication et dernière révision du contenu. À mettre à jour quand un article change. */
+export const GUIDE_PUBLISHED = "2026-12-09";
+export const GUIDE_UPDATED = "2026-12-09";
