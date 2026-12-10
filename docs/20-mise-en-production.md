@@ -61,7 +61,17 @@ Les fichiers de `lots/` ne sont pas dans l'image : il faut les copier sur le ser
   | 3 | `lots/lot-02.json` | 1 246 |
   | 4 | `lots/lot-03-reformulations.json` | 3 938 |
 
-  Le script `./scripts/import-lots.sh ~/lots` contrôle les quatre fichiers ; avec `--apply`, il sauvegarde la base, importe dans l'ordre et affiche les nombres en base. **À essayer d'abord sur une copie de la base.**
+  **En une commande, depuis le poste de développement :** `npm run lots:prod` copie les fichiers `lots/*.json` sur le serveur, les contrôle, demande confirmation, sauvegarde la base, importe, puis supprime les copies. Une question dont la clé est déjà en base est ignorée, quel que soit son statut : seules les absentes sont ajoutées, **directement en validé** (donc servies sans relecture ; l'import est noté dans le journal d'audit). Le serveur se désigne par `DEPLOY_SSH=utilisateur@adresse` dans `.env.local`, et doit être à jour (`./scripts/update.sh`).
+
+  ```
+  npm run lots:prod                          tous les fichiers lots/*.json
+  npm run lots:prod -- lots/lot-04.json      seulement ce fichier
+  npm run lots:prod -- --check               contrôle seul, rien n'est écrit
+  npm run lots:prod -- --draft               importe en brouillon au lieu de validé
+  npm run lots:prod -- --yes                 sans demande de confirmation
+  ```
+
+  Sur le serveur, `./scripts/import-lots.sh ~/lots` contrôle tous les fichiers `.json` du dossier ; avec `--apply`, il sauvegarde la base, importe dans l'ordre et affiche les nombres en base ; avec `--validated` en plus, les questions arrivent validées.
 
   À la main, fichier par fichier :
 

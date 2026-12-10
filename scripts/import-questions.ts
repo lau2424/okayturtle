@@ -2,10 +2,14 @@
 //
 //   npm run questions:import -- chemin/lot.json            contrôle seul, rien n'est écrit
 //   npm run questions:import -- chemin/lot.json --apply    écrit en base
+//   npm run questions:import -- chemin/lot.json --apply --validated    écrit en base, directement en « validé »
 //
-// Les questions arrivent toujours en « brouillon » : elles ne sont servies qu'après validation dans l'admin.
+// Une question dont la clé est déjà en base est ignorée, quel que soit son statut : seules les absentes sont ajoutées.
+// Sans --validated, les questions arrivent en « brouillon » : elles ne sont servies qu'après validation dans l'admin.
+// Avec --validated, elles sont servies tout de suite, sans relecture ; l'import est noté dans le journal d'audit.
 // Convention : la première proposition de chaque liste est la bonne réponse.
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { inArray } from "drizzle-orm";
@@ -62,7 +66,8 @@ function businessErrors(q: Question): string[] {
 async function main() {
   const file = process.argv[2];
   const apply = process.argv.includes("--apply");
-  if (!file) throw new Error("Usage : npm run questions:import -- fichier.json [--apply]");
+  const status = process.argv.includes("--validated") ? "validated" : "draft";
+  if (!file) throw new Error("Usage : npm run questions:import -- fichier.json [--apply] [--validated]");
 
   const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
   if (!Array.isArray(raw)) throw new Error("Le fichier doit contenir un tableau de questions.");
@@ -107,7 +112,7 @@ async function main() {
           .insert(schema.questions)
           .values({
             publicId: pid(), domainId: domainIds.get(q.domain)!, difficulty: q.difficulty, safety: q.safety, isCalc: q.calc,
-            status: "draft", sourceRef: q.revision ? `${q.source} · révision ${q.revision}` : q.source, isMock: false, importKey: q.key, family: q.family ?? null,
+            status, sourceRef: q.revision ? `${q.source} · révision ${q.revision}` : q.source, isMock: false, importKey: q.key, family: q.family ?? null,
           })
           .returning();
         for (const v of q.variants) {
@@ -125,8 +130,15 @@ async function main() {
         const scope = levels.filter((l) => (q.tiers as string[]).includes(l.tier) && (!q.federations || q.federations.includes(l.federation)));
         if (scope.length > 0) await tx.insert(schema.questionScopes).values(scope.map((l) => ({ questionId: row.id, levelId: l.id })));
       }
+      if (status === "validated" && fresh.length > 0) {
+        await tx.insert(schema.auditLog).values({ actorUserId: null, action: "question.import.validated", target: `${basename(file)} : ${fresh.length} question(s)` });
+      }
     });
-    console.log(`${fresh.length} question(s) importée(s) en brouillon. Valide-les dans l'admin pour les servir.`);
+    console.log(
+      status === "validated"
+        ? `${fresh.length} question(s) importée(s) en validé : elles sont servies dès maintenant.`
+        : `${fresh.length} question(s) importée(s) en brouillon. Valide-les dans l'admin pour les servir.`,
+    );
   } finally {
     await client.end();
   }

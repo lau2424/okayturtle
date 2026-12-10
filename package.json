@@ -15,6 +15,7 @@
     "db:seed:centers": "tsx --env-file=.env.local scripts/seed-centers.ts",
     "db:reference": "tsx --env-file=.env.local scripts/reference.ts",
     "questions:import": "tsx --env-file=.env.local scripts/import-questions.ts",
+    "lots:prod": "bash scripts/push-lots.sh",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "e2e": "node --env-file=.env.local scripts/e2e.mjs -",

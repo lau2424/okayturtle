@@ -1,47 +1,60 @@
 #!/usr/bin/env bash
-# Importe les quatre lots de questions dans la base de production, dans l'ordre.
-# Se lance sur le VPS. Les fichiers de lots/ ne sont ni dans git ni dans l'image : copie-les
-# d'abord sur le serveur, hors du dossier de l'application, par exemple depuis le poste de développement :
+# Importe des lots de questions dans la base de production. Se lance sur le VPS.
+# Depuis le poste de développement, « npm run lots:prod » (scripts/push-lots.sh) fait tout :
+# copie des fichiers, contrôle, import, suppression des copies.
 #
-#   ssh utilisateur@serveur 'mkdir -m 700 -p ~/lots'
-#   scp lots/pilote-01.json lots/lot-01.json lots/lot-02.json lots/lot-03-reformulations.json utilisateur@serveur:~/lots/
+# À la main, sur le serveur, une fois les fichiers copiés hors du dossier de l'application :
 #
-# Puis, sur le serveur :
+#   cd ~/okayturtle && ./scripts/import-lots.sh ~/lots                        contrôle seul, rien n'est écrit
+#   cd ~/okayturtle && ./scripts/import-lots.sh ~/lots --apply                sauvegarde la base, puis importe en brouillon
+#   cd ~/okayturtle && ./scripts/import-lots.sh ~/lots --apply --validated    idem, directement en validé
 #
-#   cd ~/okayturtle && ./scripts/import-lots.sh ~/lots            contrôle seul, rien n'est écrit
-#   cd ~/okayturtle && ./scripts/import-lots.sh ~/lots --apply    sauvegarde la base, puis importe
-#
-# Les questions arrivent en brouillon : elles ne sont servies qu'après validation dans l'admin.
-# Une clé déjà en base est ignorée : relancer le script ne crée pas de doublon.
+# Tous les fichiers .json du dossier sont importés. Une question dont la clé est déjà en base est
+# ignorée, quel que soit son statut : relancer le script n'ajoute que les questions absentes.
+# En brouillon, une question n'est servie qu'après validation dans l'admin ; en validé, elle l'est tout de suite.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
 
 # L'ordre compte : les familles des reformulations renvoient aux questions des lots précédents.
-FILES=(pilote-01.json lot-01.json lot-02.json lot-03-reformulations.json)
-# Nombres attendus après l'import des quatre lots (docs/20-mise-en-production.md, section 4).
-EXPECTED_TOTAL=5525
-EXPECTED_FAMILY=3944
+# Ces fichiers passent d'abord, dans cet ordre ; les autres suivent par ordre alphabétique.
+FIRST=(pilote-01.json lot-01.json lot-02.json lot-03-reformulations.json)
 
-DIR=""; APPLY=0
+DIR=""; APPLY=0; VALIDATED=0
 for arg in "$@"; do
   case "$arg" in
     --apply) APPLY=1 ;;
+    --validated) VALIDATED=1 ;;
     -*) die "Option inconnue : $arg" ;;
     *) [ -z "$DIR" ] || die "Un seul dossier attendu."; DIR="$arg" ;;
   esac
 done
-[ -n "$DIR" ] || die "Usage : ./scripts/import-lots.sh dossier-des-lots [--apply]"
+[ -n "$DIR" ] || die "Usage : ./scripts/import-lots.sh dossier-des-lots [--apply] [--validated]"
 [ -d "$DIR" ] || die "Dossier introuvable : $DIR"
 DIR="$(cd "$DIR" && pwd)"
-for f in "${FILES[@]}"; do
-  [ -f "$DIR/$f" ] || die "Fichier manquant : $DIR/$f"
+
+FILES=()
+for f in "${FIRST[@]}"; do
+  [ -f "$DIR/$f" ] && FILES+=("$f")
 done
+shopt -s nullglob
+for path in "$DIR"/*.json; do
+  f="$(basename "$path")"
+  case " ${FIRST[*]} " in *" $f "*) continue ;; esac
+  case "$f" in *[!A-Za-z0-9._-]*) die "Nom de fichier refusé (lettres, chiffres, point, tiret seulement) : $f" ;; esac
+  FILES+=("$f")
+done
+shopt -u nullglob
+[ "${#FILES[@]}" -gt 0 ] || die "Aucun fichier .json dans $DIR"
 
 [ -f .env ] || die "Pas de fichier .env : lance d'abord ./scripts/install.sh"
 [ -n "$(docker compose ps -q db 2>/dev/null)" ] || die "La base ne tourne pas : lance d'abord ./scripts/update.sh"
 
-# Lance scripts/import-questions.ts dans le conteneur « migrate », qui contient les scripts et tsx.
+# L'image « migrate » contient les scripts et tsx. On la reconstruit pour qu'elle corresponde aux scripts
+# du dépôt ; sans changement, le cache rend l'opération presque immédiate.
+say "Préparation de l'image d'import"
+docker compose --profile tools build -q migrate
+
 import_file() {
   docker compose --profile tools run --rm -T -v "$DIR:/app/lots:ro" migrate \
     npx tsx scripts/import-questions.ts "lots/$1" "${@:2}"
@@ -51,7 +64,7 @@ count() {
   docker compose exec -T db sh -c 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh "$1"
 }
 
-say "Contrôle des quatre fichiers (rien n'est écrit)"
+say "Contrôle de ${#FILES[@]} fichier(s) (rien n'est écrit)"
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 for f in "${FILES[@]}"; do
@@ -67,26 +80,35 @@ if [ "$APPLY" = 0 ]; then
   exit 0
 fi
 
+before="$(count "select count(*) from questions where not is_mock")"
+
 say "Sauvegarde de la base avant l'import"
 ./scripts/backup.sh
 
-say "Import"
+MODE=()
+if [ "$VALIDATED" = 1 ]; then
+  MODE=(--validated)
+  say "Import en validé"
+else
+  say "Import en brouillon"
+fi
 for f in "${FILES[@]}"; do
   echo "--- $f"
-  import_file "$f" --apply
+  import_file "$f" --apply "${MODE[@]}"
 done
 
 say "Vérification"
 total="$(count "select count(*) from questions where not is_mock")"
 family="$(count "select count(*) from questions where not is_mock and family is not null")"
-echo "Questions hors démonstration : ${total} (attendu : ${EXPECTED_TOTAL})"
-echo "Dont rattachées à une famille : ${family} (attendu : ${EXPECTED_FAMILY})"
+echo "Questions hors démonstration : ${total} (${before} avant l'import, $((total - before)) ajoutée(s))"
+echo "Dont rattachées à une famille : ${family}"
 echo "Par statut :"
 count "select status || ' : ' || count(*) from questions where not is_mock group by status order by status"
-if [ "$total" != "$EXPECTED_TOTAL" ] || [ "$family" != "$EXPECTED_FAMILY" ]; then
-  warn "Les nombres ne correspondent pas à ceux attendus. La sauvegarde faite juste avant est dans backups/."
-fi
 
 say "Import terminé"
-echo "Les questions sont en brouillon : valide-les dans l'admin pour qu'elles soient servies."
-echo "Supprime ensuite les fichiers copiés sur le serveur : rm -r \"$DIR\""
+if [ "$VALIDATED" = 1 ]; then
+  echo "Les questions ajoutées sont validées : elles sont servies dès maintenant."
+else
+  echo "Les questions ajoutées sont en brouillon : valide-les dans l'admin pour qu'elles soient servies."
+fi
+echo "La sauvegarde faite juste avant est dans backups/."
