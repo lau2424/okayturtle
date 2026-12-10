@@ -61,7 +61,9 @@ Les fichiers de `lots/` ne sont pas dans l'image : il faut les copier sur le ser
   | 3 | `lots/lot-02.json` | 1 246 |
   | 4 | `lots/lot-03-reformulations.json` | 3 938 |
 
-  Commande proposée, **à essayer d'abord sur une copie de la base** :
+  Le script `./scripts/import-lots.sh ~/lots` contrôle les quatre fichiers ; avec `--apply`, il sauvegarde la base, importe dans l'ordre et affiche les nombres en base. **À essayer d'abord sur une copie de la base.**
+
+  À la main, fichier par fichier :
 
   ```
   docker compose run --rm -v /chemin/vers/lots:/app/lots:ro migrate npx tsx scripts/import-questions.ts lots/pilote-01.json
