@@ -6,7 +6,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { eq, or, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { isLocale, locales } from "@/lib/i18n/config";
 import { consumeMagicLink, getCurrentUser, logout, requestMagicLink } from "@/lib/dal/auth";
@@ -16,9 +16,9 @@ import { createReport } from "@/lib/dal/reports";
 import { createCheckout } from "@/lib/dal/billing";
 import { profilePending, saveProfile } from "@/lib/dal/profile";
 import { AGE_RANGES, COUNTRIES, DIVE_COUNTS, GOALS, REFERRALS } from "@/lib/profile";
-import { SESSION_COOKIE, canonicalEmail, isAllowedSessionSize, isProd } from "@/lib/config";
-import { hashToken } from "@/lib/ids";
+import { SESSION_COOKIE, isAllowedSessionSize, isProd } from "@/lib/config";
 import { managesOpenCenter } from "@/lib/dal/centers";
+import { eraseAccount } from "@/lib/dal/account-erasure";
 import { NEXT_COOKIE, nextTargetPath, parseNextTarget } from "@/lib/next-cookie";
 
 const LEVEL_COOKIE = "ot_level";
@@ -241,35 +241,7 @@ export async function deleteAccountAction(_prev: FormState, formData: FormData):
   if (user.role === "admin") return { error: "generic" };
   // Un gérant ferme d'abord son espace centre (règle 43 de docs/21).
   if (await managesOpenCenter(user.id)) return { error: "center" };
-  // Les commandes sont conservées sans lien nominatif : obligation comptable (durée à fixer, question ouverte n° 36).
-  // Les réponses sont conservées sous forme anonyme : elles restent attachées à une ligne sans adresse,
-  // sans langue ni niveau, et servent uniquement aux statistiques par question.
-  await db.transaction(async (tx) => {
-    await tx.delete(schema.entitlements).where(eq(schema.entitlements.userId, user.id));
-    const anonymous = `deleted-${user.publicId}@invalid`;
-    await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
-    await tx.delete(schema.magicTokens).where(eq(schema.magicTokens.userId, user.id));
-    await tx.delete(schema.reports).where(eq(schema.reports.userId, user.id));
-    // Centres : le lien et l'accord de partage disparaissent ; l'adresse des invitations activées est masquée,
-    // le centre garde seulement la trace d'une unité utilisée.
-    await tx.delete(schema.centerStudents).where(eq(schema.centerStudents.userId, user.id));
-    // Toutes les invitations envoyées à cette adresse exacte (règles 16 et 33), pas seulement celles activées.
-    // Une invitation encore en attente est annulée : sa place revient au centre.
-    await tx
-      .update(schema.centerInvitations)
-      .set({ email: anonymous, emailCanonical: anonymous, status: sql`case when ${schema.centerInvitations.status} = 'pending' then 'cancelled' else ${schema.centerInvitations.status} end` })
-      .where(or(eq(schema.centerInvitations.userId, user.id), eq(schema.centerInvitations.email, user.email)));
-    await tx
-      .update(schema.users)
-      // L'adresse canonique est conservée sous forme hachée : elle empêche de rejouer l'essai gratuit
-      // en supprimant puis en recréant le compte, sans permettre de retrouver l'adresse.
-      .set({
-        email: anonymous, emailCanonical: `deleted:${hashToken(canonicalEmail(user.email))}`, blocked: true, levelId: null, locale: "en",
-        firstName: null, ageRange: null, country: null, examMonth: null, trainingCenter: null, referral: null, diveCount: null, goal: null,
-        marketingOptInAt: null,
-      })
-      .where(eq(schema.users.id, user.id));
-  });
+  await eraseAccount(user);
   const jar = await cookies();
   jar.delete(SESSION_COOKIE);
   redirect(`/${locale}`);

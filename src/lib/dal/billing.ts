@@ -56,7 +56,7 @@ export async function fulfillOrder(
     return { userId: order.userId, tier: order.tier as Tier, endsAt: opened.endsAt };
   });
   // Après la transaction, et seulement si le droit vient d'être ouvert : un événement rejoué n'écrit pas deux fois.
-  if (done) await notifyAccessActivated(done.userId, { tier: done.tier, endsAt: done.endsAt });
+  if (done) await notifyAccessActivated(done.userId, { tier: done.tier, endsAt: done.endsAt, purchase: true });
 }
 
 /**

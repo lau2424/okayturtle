@@ -15,6 +15,7 @@ import { openEntitlement } from "../src/lib/dal/entitlements";
 import { covers, freeRemaining, getAccess } from "../src/lib/dal/access";
 import { createCheckout, getOrderStatus, handleStripeEvent, paymentsMode } from "../src/lib/dal/billing";
 import { notifyWelcome, sendAccessEndedEmails } from "../src/lib/dal/lifecycle-emails";
+import { eraseInactiveAccounts } from "../src/lib/dal/account-erasure";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -32,7 +33,7 @@ console.log = (...args: unknown[]) => {
 };
 const mailsTo = (email: string, part: string) => mails.filter((m) => m.includes(`[dev e-mail] à ${email}\n`) && m.includes(part));
 
-const EMAILS = ["frank", "gina", "harry", "ivy", "jack", "kate", "leo", "mia", "nina", "omar", "pia"].map((n) => `${n}@edge.test`);
+const EMAILS = ["frank", "gina", "harry", "ivy", "jack", "kate", "leo", "mia", "nina", "omar", "pia", "quinn", "rosa", "sam"].map((n) => `${n}@edge.test`);
 const QUOTA = freeQuota();
 
 async function removeUser(email: string) {
@@ -150,6 +151,26 @@ async function lifecycleEmails() {
   await sendAccessEndedEmails();
   await notifyWelcome(pia.id);
   check("e-mails : rien n'est envoyé à un compte bloqué", mails.filter((m) => m.includes(pia.email)).length === 0);
+}
+
+/** Comptes inactifs depuis trois ans : effacés par le ménage, les autres gardés. */
+const erasedIds: number[] = [];
+async function inactiveAccounts() {
+  const old = await makeUser("quinn@edge.test");
+  const recent = await makeUser("rosa@edge.test");
+  const paying = await makeUser("sam@edge.test");
+  erasedIds.push(old.id);
+  for (const u of [old, recent, paying]) {
+    await db.execute(sql`update users set created_at = now() - interval '4 years', last_login_at = now() - interval '4 years', first_name = 'Edge' where id = ${u.id}`);
+  }
+  await db.execute(sql`update users set last_login_at = now() - interval '2 years' where id = ${recent.id}`);
+  await grant(paying.id, "divemaster");
+  await eraseInactiveAccounts();
+  const state = async (id: number) => (await db.select().from(schema.users).where(eq(schema.users.id, id)))[0];
+  const o = await state(old.id);
+  check("inactivité : compte sans connexion depuis 4 ans effacé (adresse et profil)", o.email === `deleted-${old.publicId}@invalid` && o.firstName === null && o.blocked);
+  check("inactivité : compte connecté il y a 2 ans gardé", (await state(recent.id)).email === "rosa@edge.test");
+  check("inactivité : compte ancien avec un accès en cours gardé", (await state(paying.id)).email === "sam@edge.test");
 }
 
 async function main() {
@@ -389,6 +410,7 @@ async function main() {
         and count(distinct (select string_agg(s.level_id::text, ',' order by s.level_id) from question_scopes s where s.question_id = q.id)) > 1
     ) x`);
   await lifecycleEmails();
+  await inactiveAccounts();
 
   check("doublons : aucune question copiée d'une fédération à l'autre (un énoncé, plusieurs rattachements)", Number(crossFed[0].n) === 0, `${crossFed[0].n} énoncé(s)`);
 }
@@ -397,6 +419,7 @@ main()
   .catch((e) => { console.error(e); failures++; })
   .finally(async () => {
     for (const e of EMAILS) await removeUser(e).catch((err) => console.log(`Ménage incomplet pour ${e} : ${String(err).split("\n")[0]}`));
+    for (const id of erasedIds) await db.execute(sql`delete from users where id = ${id} and email like 'deleted-%@invalid'`);
     await db.execute(sql`delete from stripe_events where event_id like ${`evt_edge_${stamp}_%`}`);
     console.log(failures === 0 ? "\nCas limites : tous les contrôles passent." : `\n${failures} contrôle(s) en échec.`);
     process.exit(failures === 0 ? 0 : 1);

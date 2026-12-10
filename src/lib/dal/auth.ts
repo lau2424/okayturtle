@@ -143,6 +143,8 @@ export async function openSession(userId: number, role: "candidate" | "admin"): 
     .set({ usedAt: new Date() })
     .where(and(eq(schema.magicTokens.userId, userId), isNull(schema.magicTokens.usedAt)));
 
+  await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, userId));
+
   const sessionToken = newSecretToken();
   const maxAgeSeconds = role === "admin" ? ADMIN_SESSION_HOURS * 3600 : SESSION_DAYS * 86400;
   await db.insert(schema.sessions).values({

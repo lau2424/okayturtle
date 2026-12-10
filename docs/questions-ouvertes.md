@@ -65,8 +65,8 @@ Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2
 | 32 | Analyse du risque de droit d'auteur, surtout sur les standards, à faire avant une cession | 12 |
 | 33 | Formulation de la renonciation au droit de rétractation | 12 |
 | 34 | TVA : guichet unique, paramétrage de Stripe Tax, ventes hors Union | 12 |
-| 35 | Loi applicable et langue de référence des conditions de vente | 12 |
-| 36 | Durées de conservation des données | 12 |
+| 35 | ~~Loi applicable et langue de référence des conditions de vente~~ Tranché : droit bulgare, anglais seul (décision 024) | 12 |
+| 36 | ~~Durées de conservation des données~~ Tranché (décision 024). Restent à fixer : durée des journaux nginx et sauvegardes externes | 12 |
 | 37 | Mesure d'audience : laquelle, avec ou sans consentement | 12 |
 | 38 | Nom définitif, nom de domaine, disponibilité de la marque | 17 |
 
@@ -90,7 +90,7 @@ Ce qui reste à fournir, à vérifier ou à trancher. Dernière mise à jour : 2
 | 52 | Résolu le 2026-12-08 : examen blanc réservé aux comptes payants | 03, 11 |
 | 53 | Résolu le 2026-12-08 : un achat ouvre toutes les fédérations du palier | 11 |
 | 54 | Prix de la prolongation : tant qu'aucun prix réduit n'est configuré dans Stripe, la prolongation est au tarif normal et la page des tarifs le dit | 11 |
-| 55 | Pages légales : projets rédigés à partir de docs/12, non relus. Droit applicable et durées de conservation laissés « à définir ». Identité de l'éditeur à saisir (variables LEGAL_*). Décidé le 2026-12-08 : projets gardés avec bandeau, et la vente n'est pas bloquée si l'identité manque | 12 |
+| 55 | Pages légales : réécrites en anglais le 2026-12-10 (décision 024), non relues par un juriste. Le bandeau « projet » reste tant que `LEGAL_REVIEWED` ne vaut pas 1 | 12 |
 | 56 | Noms réels des niveaux saisis le 2026-12-08 à partir des sites des fédérations. À confirmer par le porteur du projet : FSGT, FEDAS, LIFRAS, NELOS (voir 04) | 04 |
 | 57 | Résolu le 2026-12-08 : boutons principaux en terracotta foncé #B84A36 | 18 |
 | 58 | Résolu le 2026-12-08 : à la suppression du compte, les réponses sont gardées sous forme anonyme | 12 |

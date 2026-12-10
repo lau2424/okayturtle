@@ -64,14 +64,14 @@ Société établie en **Bulgarie**, État membre de l'Union européenne.
 | Données non collectées | Données de carte (traitées par Stripe), mot de passe (lien magique) |
 | Sous-traitants | Stripe, Resend, hébergeur du VPS, stockage des sauvegardes |
 | Droits | Export et suppression depuis le compte |
-| Conservation | Durées à fixer, voir questions ouvertes |
+| Conservation | Compte effacé après trois ans d'inactivité, pièces comptables dix ans, le reste selon le ménage horaire (décision 024) |
 | Cookies | Cookie de session uniquement nécessaire. Toute mesure d'audience est à choisir pour éviter le bandeau, ou à soumettre au consentement |
 
 À produire : politique de confidentialité, registre des traitements, accords avec les sous-traitants, localisation du VPS et des sauvegardes.
 
 ## Vente
 
-- **Conditions générales de vente** dans les onze langues. La version de référence et la loi applicable sont à définir.
+- **Conditions générales de vente** en anglais seulement, droit bulgare, tribunaux de Sofia (décision 024). La société est le vendeur : « Managed Payments » de Stripe reste désactivé.
 - **Droit de rétractation.** Pas de remboursement : le candidat demande l'accès immédiat et renonce expressément à son droit de rétractation avant de payer, comme le droit européen le permet pour un contenu numérique. La formulation exacte, la case à cocher et la confirmation par e-mail sont à faire valider.
 - **TVA.** Ventes de services numériques à des particuliers dans toute l'Union : TVA du pays de l'acheteur, déclarée par le guichet unique. Stripe Tax peut la calculer, à condition d'avoir déclaré les enregistrements. À mettre en place avec un comptable.
 - **Ventes hors Union.** Obligations fiscales par pays à examiner selon les volumes.

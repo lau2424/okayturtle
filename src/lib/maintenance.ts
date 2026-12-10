@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { rateLimit } from "./ratelimit";
+import { eraseInactiveAccounts } from "./dal/account-erasure";
 
 /**
  * Ménage périodique, au plus une fois par heure.
@@ -22,6 +23,9 @@ export async function runMaintenance(): Promise<void> {
     where u.verified_at is null and u.created_at < now() - interval '1 day'
       and not exists (select 1 from orders o where o.user_id = u.id)
   `);
+
+  // Comptes inactifs depuis trois ans : effacés comme si leur titulaire les avait supprimés (page Confidentialité).
+  await eraseInactiveAccounts();
 
   // Séances d'entraînement abandonnées depuis plus d'un jour : supprimées si aucune réponse,
   // clôturées sur les seules questions répondues sinon.

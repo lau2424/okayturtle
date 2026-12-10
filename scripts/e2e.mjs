@@ -124,7 +124,7 @@ ok("quota gratuit épuisé après 20 réponses", true);
 // Pages légales et export des données
 await page.getByRole("link", { name: "Conditions" }).click();
 await page.waitForURL("**/fr/legal/terms");
-ok("conditions générales affichées, marquées comme projet", (await page.textContent("main")).includes("Projet de texte"));
+ok("conditions générales affichées, en anglais", (await page.textContent("main")).includes("Terms and Conditions"));
 const exported = await page.request.get(BASE + "/api/account/export");
 const data = await exported.json();
 ok("export : profil saisi, sans accord e-mails", data.profile.firstName === "Camille" && data.profile.country === "FR" && data.profile.marketingEmailsAcceptedAt === null);

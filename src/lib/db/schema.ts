@@ -161,6 +161,8 @@ export const users = pgTable("users", {
   profileAskedAt: ts("profile_asked_at"),
   role: text("role").notNull().default("candidate"), // candidate | admin
   blocked: boolean("blocked").notNull().default(false),
+  // Dernière ouverture de session : sert à supprimer les comptes inactifs (voir eraseInactiveAccounts).
+  lastLoginAt: ts("last_login_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 

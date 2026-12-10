@@ -361,6 +361,7 @@ const lifecycleCopy = {
       p2: "You now have the whole question bank, timed mock exams and the review of your mistakes.",
       p3: "One tip: a little every day beats one long session the night before. Take a mock exam as soon as you feel ready, to see where you stand.",
       p4: "Good luck with your exam. We are rooting for you!",
+      waiver: "Confirmation of your order: when you paid, you asked for immediate access and acknowledged that you lose your right of withdrawal once access starts. The terms are at {terms}.",
       cta: "Start practising",
     },
     ended: {
@@ -389,6 +390,7 @@ const lifecycleCopy = {
       p2: "Tu as maintenant toute la banque de questions, les examens blancs chronométrés et la revue de tes erreurs.",
       p3: "Un conseil : un peu chaque jour vaut mieux qu'une longue séance la veille. Fais un examen blanc dès que tu te sens prêt, pour voir où tu en es.",
       p4: "Bonne chance pour ton examen. On est avec toi !",
+      waiver: "Confirmation de ta commande : au moment de payer, tu as demandé l'accès immédiat et reconnu perdre ton droit de rétractation dès le début de l'accès. Les conditions (en anglais) sont ici : {terms}.",
       cta: "M'entraîner",
     },
     ended: {
@@ -420,10 +422,12 @@ export async function sendWelcomeEmail(r: LifecycleRecipient, quota: number, url
 /**
  * Accès ouvert : achat, accès offert par un centre ou par l'admin.
  * `newAccount` : le compte vient d'être créé par l'activation d'une invitation ; ce message tient aussi lieu de bienvenue.
+ * `termsUrl` : donné pour un achat seulement. Le message confirme alors, sur un support durable, la demande d'accès
+ * immédiat et la renonciation au droit de rétractation (section 5 des conditions).
  */
 export async function sendAccessActivatedEmail(
   r: LifecycleRecipient,
-  access: { tier: "divemaster" | "instructor"; endsAt: Date; centerName?: string | null; newAccount?: boolean },
+  access: { tier: "divemaster" | "instructor"; endsAt: Date; centerName?: string | null; newAccount?: boolean; termsUrl?: string },
   url: string,
   idempotencyKey: string,
 ): Promise<void> {
@@ -434,7 +438,7 @@ export async function sendAccessActivatedEmail(
     r.to,
     {
       subject: fill(a.subject, values),
-      paragraphs: [hello, ...(access.newAccount ? [a.welcome] : []), fill(access.centerName ? a.openCenter : a.open, values), a.p2, a.p3, a.p4],
+      paragraphs: [hello, ...(access.newAccount ? [a.welcome] : []), fill(access.centerName ? a.openCenter : a.open, values), a.p2, a.p3, a.p4, ...(access.termsUrl ? [fill(a.waiver, { terms: access.termsUrl })] : [])],
       cta: { label: a.cta, url },
     },
     idempotencyKey,

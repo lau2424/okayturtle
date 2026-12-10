@@ -346,7 +346,7 @@ try {
 
   // Conditions des centres.
   await page.goto(BASE + "/fr/legal/centers");
-  ok("conditions des centres publiées", (await page.textContent("main")).includes("revendre"));
+  ok("conditions des centres publiées", (await page.textContent("main")).includes("may not be resold"));
 
   ok("aucune erreur dans la console du navigateur", problems.length === 0, problems.slice(0, 3).join(" | "));
 } finally {

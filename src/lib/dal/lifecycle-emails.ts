@@ -37,13 +37,15 @@ export async function notifyWelcome(userId: number): Promise<void> {
 /** Accès ouvert par un achat, un centre ou l'admin. À appeler après la validation de la transaction qui ouvre le droit. */
 export async function notifyAccessActivated(
   userId: number,
-  access: { tier: AccessTier; endsAt: Date; centerName?: string | null; newAccount?: boolean },
+  access: { tier: AccessTier; endsAt: Date; centerName?: string | null; newAccount?: boolean; purchase?: boolean },
 ): Promise<void> {
   try {
     const r = await recipient(userId);
     if (!r) return;
     // La date de fin distingue deux ouvertures successives : un renvoi du même événement ne part pas en double.
-    await sendAccessActivatedEmail(r, access, `${appUrl()}/${r.pathLocale}/dashboard`, `access-open/${r.publicId}/${access.endsAt.getTime()}`);
+    const { purchase, ...rest } = access;
+    const details = purchase ? { ...rest, termsUrl: `${appUrl()}/${r.pathLocale}/legal/terms` } : rest;
+    await sendAccessActivatedEmail(r, details, `${appUrl()}/${r.pathLocale}/dashboard`, `access-open/${r.publicId}/${access.endsAt.getTime()}`);
   } catch {
     await audit(null, "email.failed", "accès ouvert").catch(() => {});
   }
