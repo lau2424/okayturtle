@@ -71,6 +71,13 @@
       "when": 1796838683717,
       "tag": "0009_refund_failed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796898120048,
+      "tag": "0010_entitlement_ended_email",
+      "breakpoints": true
     }
   ]
 }

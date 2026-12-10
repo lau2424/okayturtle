@@ -208,6 +208,9 @@ export const entitlements = pgTable("entitlements", {
   // Droit ouvert par une unité d'un centre : le lot débité, et l'invitation (unique : une activation, un droit).
   centerOrderId: integer("center_order_id").references(() => centerOrders.id),
   centerInvitationId: integer("center_invitation_id").unique().references(() => centerInvitations.id),
+  // E-mail de fin d'accès : date d'envoi, ou date à laquelle le droit a été écarté (accès encore en cours ailleurs,
+  // fin trop ancienne). Vide : la tâche de l'heure doit encore le regarder.
+  endedEmailSentAt: ts("ended_email_sent_at"),
 });
 
 // ---------- Centres de plongée (docs/21-offre-centres.md) ----------

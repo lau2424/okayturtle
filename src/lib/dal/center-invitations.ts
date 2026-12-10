@@ -1,4 +1,5 @@
 import "server-only";
+import { notifyAccessActivated } from "./lifecycle-emails";
 import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "../db";
 import { hashToken, newPublicId, newSecretToken } from "../ids";
@@ -338,6 +339,7 @@ export async function activateInvitation(
   const where = "token" in by ? byTokenHash(by.token) : eq(schema.centerInvitations.publicId, by.publicId);
   // Invitations annulées en passant (voir plus bas) : le centre est prévenu une fois la transaction validée.
   let swept: { centerId: number; emails: string[] } | null = null;
+  let openedUntil: Date | null = null;
 
   const result = await db.transaction(async (tx): Promise<ActivationResult> => {
     // Ordre des verrous, le même partout : le centre, puis l'invitation. Sinon une activation et un renvoi
@@ -405,7 +407,8 @@ export async function activateInvitation(
     // Ne devrait pas arriver grâce au plafond (règle 8). Lever annule toute la transaction, compte créé compris.
     if (lotId === null) throw new NoStockError();
 
-    await openEntitlement(tx, { userId, tier, source: "center", centerOrderId: lotId, centerInvitationId: inv.id });
+    const opened = await openEntitlement(tx, { userId, tier, source: "center", centerOrderId: lotId, centerInvitationId: inv.id });
+    openedUntil = opened?.endsAt ?? null;
     await tx
       .update(schema.centerInvitations)
       .set({ status: "activated", activatedAt: new Date(), userId, orderId: lotId })
@@ -434,6 +437,9 @@ export async function activateInvitation(
     await audit(null, `center.invite.cancelled.${reason}`, `center-id:${done.centerId} n=${done.emails.length}`);
     await notifyCancelled(done.centerId, reason, done.emails);
   }
+  // Accès ouvert : e-mail à l'élève. Pour un compte créé par l'invitation, il tient aussi lieu de bienvenue.
+  const until = openedUntil as Date | null;
+  if (result.ok && until) await notifyAccessActivated(result.userId, { tier: result.tier, endsAt: until, centerName: result.centerName, newAccount: result.newAccount });
   return result;
 }
 

@@ -12,6 +12,7 @@ import { OFFERS, stripePriceId } from "../offers";
 import type { CurrentUser } from "./auth";
 import type { Tier } from "./catalog";
 import { openEntitlement, revokeEntitlement } from "./entitlements";
+import { notifyAccessActivated } from "./lifecycle-emails";
 import { CENTER_ORDER_KIND, handleCenterCheckoutCompleted, markCenterCheckoutFailed } from "./center-billing";
 
 export { stripe, paymentsMode } from "./stripe-client";
@@ -36,12 +37,12 @@ export async function fulfillOrder(
   orderId: number,
   paid: { amountCents: number | null; currency: string | null; paymentIntentId?: string | null },
 ): Promise<void> {
-  await db.transaction(async (tx) => {
+  const done = await db.transaction(async (tx) => {
     const [order] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
-    if (!order) return;
+    if (!order) return null;
     // Une prolongation s'ajoute à la fin du droit en cours (voir openEntitlement).
     const opened = await openEntitlement(tx, { userId: order.userId, tier: order.tier as Tier, source: "purchase", orderId: order.id });
-    if (!opened) return;
+    if (!opened) return null;
     await tx
       .update(schema.orders)
       .set({
@@ -52,7 +53,10 @@ export async function fulfillOrder(
         stripePaymentIntentId: paid.paymentIntentId ?? null,
       })
       .where(eq(schema.orders.id, order.id));
+    return { userId: order.userId, tier: order.tier as Tier, endsAt: opened.endsAt };
   });
+  // Après la transaction, et seulement si le droit vient d'être ouvert : un événement rejoué n'écrit pas deux fois.
+  if (done) await notifyAccessActivated(done.userId, { tier: done.tier, endsAt: done.endsAt });
 }
 
 /**

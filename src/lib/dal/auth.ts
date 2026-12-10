@@ -19,6 +19,7 @@ import { runMaintenance } from "../maintenance";
 import { rateLimit } from "../ratelimit";
 import { sendAdminLoginAlert, sendMagicLinkEmail } from "../email";
 import { audit } from "../audit";
+import { notifyWelcome } from "./lifecycle-emails";
 import type { Locale } from "../i18n/config";
 
 export type CurrentUser = {
@@ -112,8 +113,15 @@ export async function consumeMagicLink(token: string): Promise<boolean> {
   const role = adminEmails().includes(user.email) ? "admin" : "candidate";
   if (role !== user.role) await db.update(schema.users).set({ role }).where(eq(schema.users.id, user.id));
 
-  if (!user.verifiedAt) await db.update(schema.users).set({ verifiedAt: new Date() }).where(eq(schema.users.id, user.id));
+  // Première confirmation du compte. La condition est dans la requête : deux liens ouverts en même temps
+  // ne font partir qu'un seul e-mail de bienvenue.
+  const [first] = await db
+    .update(schema.users)
+    .set({ verifiedAt: new Date() })
+    .where(and(eq(schema.users.id, user.id), isNull(schema.users.verifiedAt)))
+    .returning({ id: schema.users.id });
   await openSession(user.id, role);
+  if (first && role !== "admin") await notifyWelcome(user.id);
 
   if (role === "admin") {
     await audit(user.id, "admin.login", `ip:${ip}`);

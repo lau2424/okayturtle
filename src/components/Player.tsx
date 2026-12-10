@@ -75,7 +75,15 @@ export function Player({ view, lang, l }: { view: QuestionView; lang: string; l:
   function send(choiceId: string) {
     setError(false);
     start(async () => {
-      const result = await answerAction({ attemptId: view.attemptId, position: view.position, choiceId, locale: lang });
+      let result: Awaited<ReturnType<typeof answerAction>>;
+      try {
+        result = await answerAction({ attemptId: view.attemptId, position: view.position, choiceId, locale: lang });
+      } catch {
+        // Réseau coupé ou serveur injoignable : la question reste affichée et le candidat peut réessayer.
+        // Sans ce garde-fou, l'erreur remonte et remplace toute la page par l'écran d'erreur générique.
+        setError(true);
+        return;
+      }
       if (!result.ok) {
         if (result.reason === "closed") router.replace(resultUrl);
         else if (result.reason === "quota") router.replace(`/${lang}/pricing?e=quota`);

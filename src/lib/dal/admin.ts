@@ -1,4 +1,5 @@
 import "server-only";
+import { notifyAccessActivated } from "./lifecycle-emails";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { audit } from "../audit";
@@ -365,8 +366,9 @@ export async function grantAccess(userPublicId: string, tier: "divemaster" | "in
   const [u] = await db.select().from(schema.users).where(eq(schema.users.publicId, userPublicId)).limit(1);
   if (!u || isDeletedAccount(u.email)) return;
   // Même calcul que pour un achat : les jours s'ajoutent à la fin de l'accès qui couvre déjà ce palier.
-  await db.transaction((tx) => openEntitlement(tx, { userId: u.id, tier, source: "admin" }));
+  const opened = await db.transaction((tx) => openEntitlement(tx, { userId: u.id, tier, source: "admin" }));
   await audit(admin.id, `user.grant.${tier}`, userPublicId);
+  if (opened) await notifyAccessActivated(u.id, { tier, endsAt: opened.endsAt });
 }
 
 export async function listSales() {

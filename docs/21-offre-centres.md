@@ -181,7 +181,9 @@ Chaque action d'administration sur un centre et chaque mouvement d'unités sont 
 | Facture | Gérant | Paiement, envoyée par Stripe |
 | Invitation | Élève | Envoi ou renvoi par le centre |
 | Rappel d'invitation | Élève | Une fois, 7 jours après l'envoi si l'invitation est toujours en attente. Le rappel porte un second lien : celui du premier e-mail reste valable |
+| Accès ouvert | Élève | Activation d'une invitation. Annonce la date de fin et souhaite bonne chance pour l'examen ; tient lieu de bienvenue si l'invitation a créé le compte. Même e-mail pour un achat ou un accès offert par l'admin |
 | Accès prolongé | Élève | Prolongation par le centre |
+| Accès terminé | Élève | Tâche de l'heure, à la fin du dernier accès en cours (acheté ou offert), une fois par accès. Pas d'envoi si la fin date de plus de trois jours. Message de service, sans offre commerciale |
 | Invitations annulées | Gérant | Expiration ou remboursement d'un lot (règles 4 et 37) |
 | Remboursement refusé | Gérant | Règle 35 |
 | Lot bientôt expiré | Gérant | 30 jours avant, s'il reste des unités |
