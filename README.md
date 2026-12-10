@@ -63,7 +63,7 @@ Les parcours demandent le serveur de développement lancé (`npm run dev`) et un
 
 ## Production
 
-Le site tourne sur un VPS partagé, à l'adresse `okayturtle.io`. `Dockerfile` et `docker-compose.yml` décrivent
+Le site tourne sur un VPS partagé, à l'adresse `okayturtle.com`. `Dockerfile` et `docker-compose.yml` décrivent
 l'application (publiée sur `127.0.0.1:3009` seulement), la tâche planifiée et PostgreSQL sur un réseau interne sans port publié.
 Le nginx du serveur termine le HTTPS et relaie vers l'application : `deploy/nginx-okayturtle.conf`.
 

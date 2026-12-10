@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fonctions communes à install.sh et update.sh. Ne se lance pas seul.
 
-DOMAIN="okayturtle.io"
+DOMAIN="okayturtle.com"
 
 say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m[attention] %s\033[0m\n' "$*" >&2; }

@@ -11,7 +11,7 @@ Liste à suivre le jour du passage en production, dans l'ordre. Chaque case vien
 
 ## 2. Code et base de données
 
-Installation sur le VPS, une fois le DNS de `okayturtle.io` et `www.okayturtle.io` pointé dessus :
+Installation sur le VPS, une fois le DNS de `okayturtle.com` et `www.okayturtle.com` pointé dessus :
 
 ```
 git clone https://github.com/lau2424/okayturtle.git ~/okayturtle
@@ -22,7 +22,7 @@ Ensuite, chaque mise à jour : `cd ~/okayturtle && ./scripts/update.sh`. Le scri
 
 - [ ] Le code de la « famille » de questions est commité et déployé : colonne `questions.family`, tirage d'une seule question par famille (`src/lib/dal/attempts.ts`), champ `family` du fichier d'import.
 - [ ] Sauvegarder la base de production avant toute migration : `./scripts/backup.sh`.
-- [ ] Appliquer les migrations : `./scripts/update.sh` le fait, ou à la main `docker compose run --rm migrate`. Elles vont jusqu'à `drizzle/0009_refund_failed_at.sql`.
+- [ ] Appliquer les migrations : `./scripts/update.sh` le fait, ou à la main `docker compose run --rm migrate`. Elles vont jusqu'à `drizzle/0011_user_last_login.sql`.
 - [ ] `CRON_SECRET` est tiré au hasard par `./scripts/install.sh` à la création de `.env`. Vérifier que le service `cron` tourne : `docker compose logs cron`. Sans lui, le ménage ne dépend que du trafic, et les tâches des centres de plongée ne partent pas.
 - [ ] **Lots des centres, en mode test Stripe avant la production** : acheter un lot, vérifier la facture (numéro de TVA du client, mention d'autoliquidation pour un centre de l'Union européenne), le crédit du stock par le webhook. Activer dans Stripe la facturation (Invoicing) et la collecte des numéros de TVA ; la facturation a un coût par facture. Le webhook doit recevoir `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.refunded`, `charge.refund.updated`, `refund.failed`, `charge.dispute.created` et `charge.dispute.closed`. Tester aussi : remboursement des accès inutilisés depuis l'espace centre (le stock baisse, puis le webhook confirme), remboursement partiel fait à la main depuis le tableau de bord Stripe (le stock du lot baisse d'autant), contestation de test (le centre est suspendu ; gagnée, le lot redevient utilisable et le centre reste suspendu jusqu'à sa réactivation).
 - [ ] Ne **jamais** utiliser `npm run db:push` en production. En développement la base a été mise à jour avec `db:push`. En production, seules les migrations du dossier `drizzle/` font foi.
@@ -83,6 +83,9 @@ Les fichiers de `lots/` ne sont pas dans l'image : il faut les copier sur le ser
 
 - [ ] Registre des sources de `12-juridique.md` : les documents utilisés ont été trouvés sur le web, sans droit particulier. Le risque est accepté par le porteur du projet, avec la réserve de Claire : les standards sont la partie la plus exposée. À revoir avant une cession.
 - [ ] Vérifier que la page « produit indépendant, sans lien avec les fédérations » est bien en ligne.
+- [ ] Désactiver « Managed Payments » dans Stripe (Paramètres) : la société est le vendeur (décision 024).
+- [ ] Compléter `LEGAL_ADDRESS` (numéro, code postal, ville, pays) et vérifier que la boîte `LEGAL_EMAIL` reçoit.
+- [ ] Faire relire les quatre textes légaux, puis mettre `LEGAL_REVIEWED=1`.
 
 ## 7. Après l'import
 

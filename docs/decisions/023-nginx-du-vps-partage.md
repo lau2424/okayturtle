@@ -12,7 +12,7 @@ Caddy derrière nginx (deux proxys en chaîne) ; un second serveur ; le nginx du
 
 ## Choix
 
-Le nginx du VPS relaie `okayturtle.io` vers l'application, publiée sur `127.0.0.1:3009` seulement. Caddy et son `Caddyfile` sont retirés. Le vhost est dans `deploy/nginx-okayturtle.conf` ; `scripts/install.sh` et `scripts/update.sh` installent et mettent à jour.
+Le nginx du VPS relaie `okayturtle.com` vers l'application, publiée sur `127.0.0.1:3009` seulement. Caddy et son `Caddyfile` sont retirés. Le vhost est dans `deploy/nginx-okayturtle.conf` ; `scripts/install.sh` et `scripts/update.sh` installent et mettent à jour.
 
 ## Raison
 
