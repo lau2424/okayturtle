@@ -125,6 +125,7 @@ export default async function Home({ params }: LangParams) {
             </li>
           ))}
         </ul>
+        <p><Link className="btn btn-light" href={`/${lang}/sample-questions`}>{t.samples.homeLink} <IconArrow /></Link></p>
       </section>
 
       <WaveDivider />

@@ -104,6 +104,7 @@ export default async function LangLayout({ children, params }: { children: React
             <p className="opacity-85 max-w-3xl">{t.footer.independent}</p>
             <p className="flex flex-wrap gap-x-5 gap-y-1">
               <Link className="underline underline-offset-4" href={`/${lang}/guide`}>{t.footer.guide}</Link>
+              <Link className="underline underline-offset-4" href={`/${lang}/sample-questions`}>{t.samples.link}</Link>
               <Link className="underline underline-offset-4" href={`/${lang}/legal/terms`}>{t.footer.terms}</Link>
               <Link className="underline underline-offset-4" href={`/${lang}/legal/privacy`}>{t.footer.privacy}</Link>
               <Link className="underline underline-offset-4" href={`/${lang}/legal/imprint`}>{t.footer.imprint}</Link>

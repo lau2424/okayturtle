@@ -93,7 +93,7 @@ try {
   ok("menu visiteur : lien Guide", (await vp.locator("header").getByRole("link", { name: "Guide", exact: true }).count()) === 1);
   await vp.getByRole("link", { name: "Voir tous les articles" }).click();
   await vp.waitForURL("**/fr/guide");
-  ok("guide : dix articles listés", (await vp.locator('main a[href^="/fr/guide/"]').count()) === 10);
+  ok("guide : quatorze articles listés", (await vp.locator('main a[href^="/fr/guide/"]').count()) === 14);
   await shot(vp, "s01-guide");
   await vp.locator('main a[href="/fr/guide/federations-compared"]').click();
   await vp.waitForURL("**/fr/guide/federations-compared");

@@ -80,6 +80,11 @@ export const ARTICLES = [
   { slug: "physiology-and-decompression", image: "physiology" },
   { slug: "nitrox-explained", image: "nitrox" },
   { slug: "exam-calculations", image: "calculations" },
+  // Articles ajoutés le 2026-12-11 : ils réutilisent des photos déjà créditées.
+  { slug: "boyles-law-exercises", image: "physics" },
+  { slug: "air-consumption", image: "guide" },
+  { slug: "decompression-sickness", image: "physiology" },
+  { slug: "dive-tables-and-computers", image: "calculations" },
   { slug: "exam-day", image: "exam-day" },
 ] as const satisfies readonly { slug: string; image: GuideImageKey }[];
 
@@ -114,4 +119,4 @@ export const GUIDE_SLUGS: readonly string[] = ARTICLES.map((a) => a.slug);
 
 /** Dates du guide (AAAA-MM-JJ) : première publication et dernière révision du contenu. À mettre à jour quand un article change. */
 export const GUIDE_PUBLISHED = "2026-12-09";
-export const GUIDE_UPDATED = "2026-12-09";
+export const GUIDE_UPDATED = "2026-12-11";

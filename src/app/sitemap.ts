@@ -8,7 +8,7 @@ import { listFederations } from "@/lib/dal/catalog";
 // Seules les langues réellement traduites sont déclarées : les autres afficheraient
 // la même page en anglais, ce qu'un moteur de recherche lit comme du contenu dupliqué.
 const PAGES: { path: string; lastModified?: string }[] = [
-  { path: "" }, { path: "/start" }, { path: "/pricing" }, { path: "/center" },
+  { path: "" }, { path: "/start" }, { path: "/sample-questions" }, { path: "/pricing" }, { path: "/center" },
   { path: "/guide", lastModified: GUIDE_UPDATED },
   ...GUIDE_SLUGS.map((slug) => ({ path: `/guide/${slug}`, lastModified: GUIDE_UPDATED })),
 ];
@@ -18,9 +18,13 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = appUrl();
-  // Une page par fédération. Base de données injoignable : le reste du sitemap est servi quand même.
+  // Une page par fédération, puis une par palier (chaque fédération a un niveau par palier).
+  // Base de données injoignable : le reste du sitemap est servi quand même.
   const federations = await listFederations().catch(() => []);
-  const pages = [...PAGES, ...federations.map((f) => ({ path: `/start/${f.code}`, lastModified: undefined }))];
+  const pages = [
+    ...PAGES,
+    ...federations.flatMap((f) => ["", "/divemaster", "/instructor"].map((tier) => ({ path: `/start/${f.code}${tier}`, lastModified: undefined }))),
+  ];
   const translated = pages.flatMap(({ path, lastModified }) =>
     translatedLocales.map((locale) => ({
       url: `${base}/${locale}${path}`,

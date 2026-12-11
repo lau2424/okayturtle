@@ -34,7 +34,7 @@
     "s4": "Corrige tes points faibles et recommence",
     "guideTag": "Guide gratuit",
     "guideTitle": "Le guide gratuit de la théorie de plongée pro",
-    "guideText": "Méthode de révision, fédérations, récréatif ou tek, physique, nitrox, calculs : 10 articles pour préparer ton examen, en accès libre, sans compte.",
+    "guideText": "Méthode de révision, fédérations, récréatif ou tek, physique, nitrox, calculs, accidents, tables : 14 articles pour préparer ton examen, en accès libre, sans compte.",
     "guideAll": "Voir tous les articles",
     "topicsTitle": "Ce que tu révises : toute la théorie de plongée",
     "topicsText": "Des QCM sur chaque domaine de l'examen théorique Divemaster, Guide de palanquée ou moniteur de plongée, chacun avec son explication.",
@@ -546,7 +546,7 @@
   },
   "guide": {
     "title": "Le guide gratuit de la théorie de plongée pro",
-    "subtitle": "Dix articles pour comprendre la méthode, les fédérations et la théorie qui tombe à l'examen. Gratuit, sans compte.",
+    "subtitle": "Quatorze articles pour comprendre la méthode, les fédérations et la théorie qui tombe à l'examen. Gratuit, sans compte.",
     "tag": "Guide gratuit",
     "read": "Lire l'article",
     "minutes": "{n} min de lecture",
@@ -567,5 +567,34 @@
     "centerTitle": "Centres de plongée : des accès pour tes élèves",
     "fedIntro": "Tu te formes avec {fed} ? Choisis ton niveau pour commencer avec des questions d'entraînement gratuites. Okay Turtle est un outil indépendant, ni affilié à {fed} ni approuvé par elle.",
     "fedTitle": "Examen théorique {fed} : choisis ton niveau"
+  },
+  "samples": {
+    "metaTitle": "QCM plongée : 10 questions d'examen corrigées · Okay Turtle",
+    "metaDesc": "10 questions de théorie de plongée avec réponses expliquées, pour l'examen Divemaster, Guide de palanquée ou moniteur : physique, physiologie, décompression, matériel. Gratuit, sans compte.",
+    "title": "QCM de plongée : 10 questions d'examen corrigées",
+    "intro": "Dix questions tirées de la banque d'Okay Turtle, du niveau des examens théoriques Divemaster, Guide de palanquée et moniteur de plongée. Choisis ta réponse, puis ouvre la correction : chaque réponse est expliquée.",
+    "note": "Questions originales, écrites pour l'entraînement. Ce ne sont pas les questions officielles d'une fédération.",
+    "question": "Question {n}",
+    "show": "Voir la réponse",
+    "answer": "Bonne réponse : {letter}",
+    "ctaTitle": "Tu en veux d'autres ?",
+    "ctaText": "Crée un compte gratuit pour t'entraîner sur ta fédération et ton niveau : des séances de 20 ou 30 questions, corrigées une par une, puis des examens blancs chronométrés.",
+    "guideLink": "Lire le guide gratuit",
+    "link": "Exemples de questions",
+    "homeLink": "Voir 10 questions d'exemple"
+  },
+  "level": {
+    "metaTitle": "{level} {fed} : QCM et examens blancs de théorie",
+    "metaDesc": "Prépare la théorie du niveau {level} avec {fed} : QCM corrigés et expliqués, examens blancs chronométrés, score par domaine. Outil indépendant, premières questions gratuites.",
+    "title": "{level} {fed} : entraîne-toi à l'examen théorique",
+    "intro": "Tu prépares le niveau {level} avec {fed} ? Okay Turtle te fait réviser la théorie avec des QCM corrigés un par un et des examens blancs chronométrés.",
+    "independent": "Okay Turtle est un outil indépendant, ni affilié à {fed} ni approuvé par elle. Il ne remplace ni ta formation ni les documents officiels.",
+    "domainsTitle": "Les domaines que tu révises",
+    "standardsYes": "Pour {fed}, des questions sur les standards s'ajoutent à la théorie.",
+    "standardsNo": "Pour {fed}, l'entraînement porte sur la théorie ; les questions sur les standards ne sont pas encore disponibles.",
+    "howTitle": "Comment tu t'entraînes",
+    "moreTitle": "Pour aller plus loin",
+    "other": "Autre niveau {fed} : {level}",
+    "details": "En savoir plus sur ce niveau"
   }
 }

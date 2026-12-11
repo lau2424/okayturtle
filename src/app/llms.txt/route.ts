@@ -16,6 +16,7 @@ export function GET() {
 
 - [Home](${base}/en): what the tool does and how it works
 - [Choose your agency and level](${base}/en/start): exam format for each level
+- [Sample questions](${base}/en/sample-questions): ten practice questions with explained answers, no account needed
 - [Pricing](${base}/en/pricing): free questions, then one payment for 30 days, no subscription
 - [For dive centers](${base}/en/center): access passes for a center's students
 

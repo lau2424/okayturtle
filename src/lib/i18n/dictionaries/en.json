@@ -34,7 +34,7 @@
     "s4": "Fix your weak spots and go again",
     "guideTag": "Free guide",
     "guideTitle": "The free guide to pro diving theory",
-    "guideText": "Study method, agencies, recreational vs tec, physics, nitrox, calculations: 10 articles to prepare your exam, free to read, no account needed.",
+    "guideText": "Study method, agencies, recreational vs tec, physics, nitrox, calculations, injuries, tables: 14 articles to prepare your exam, free to read, no account needed.",
     "guideAll": "See all articles",
     "topicsTitle": "What you practise: the whole dive theory syllabus",
     "topicsText": "Multiple-choice questions on every domain of the Divemaster and scuba instructor theory exams, each with its explanation.",
@@ -546,7 +546,7 @@
   },
   "guide": {
     "title": "Free guide to pro diving theory",
-    "subtitle": "Ten articles to understand the method, the agencies and the theory that comes up in the exam. Free, no account needed.",
+    "subtitle": "Fourteen articles to understand the method, the agencies and the theory that comes up in the exam. Free, no account needed.",
     "tag": "Free guide",
     "read": "Read the article",
     "minutes": "{n} min read",
@@ -567,5 +567,34 @@
     "centerTitle": "Dive centers: exam prep for your students",
     "fedIntro": "Training with {fed}? Choose your level to start with free practice questions. Okay Turtle is an independent tool, not affiliated with or endorsed by {fed}.",
     "fedTitle": "{fed} theory exam practice: choose your level"
+  },
+  "samples": {
+    "metaTitle": "Dive theory exam questions with answers: 10 free samples",
+    "metaDesc": "10 free dive theory practice questions with explained answers, for the Divemaster and scuba instructor exams: physics, physiology, decompression, equipment. No account needed.",
+    "title": "Dive theory practice questions: 10 samples with answers",
+    "intro": "Ten questions taken from the Okay Turtle question bank, at the level of the Divemaster, dive leader and scuba instructor theory exams. Choose your answer, then open the correction: every answer is explained.",
+    "note": "Original questions, written for practice. They are not the official questions of any agency.",
+    "question": "Question {n}",
+    "show": "Show the answer",
+    "answer": "Correct answer: {letter}",
+    "ctaTitle": "Want more?",
+    "ctaText": "Create a free account to train for your agency and your level: sessions of 20 or 30 questions, marked one by one, then timed mock exams.",
+    "guideLink": "Read the free guide",
+    "link": "Sample questions",
+    "homeLink": "See 10 sample questions"
+  },
+  "level": {
+    "metaTitle": "{fed} {level}: theory exam practice questions",
+    "metaDesc": "Prepare the {fed} {level} theory exam: practice questions with explained answers, timed mock exams and a score by domain. Independent tool, first questions free.",
+    "title": "{fed} {level}: practise for the theory exam",
+    "intro": "Preparing the {level} level with {fed}? Okay Turtle helps you revise the theory with practice questions marked one by one and timed mock exams.",
+    "independent": "Okay Turtle is an independent tool, not affiliated with or endorsed by {fed}. It does not replace your course or the official materials.",
+    "domainsTitle": "The domains you practise",
+    "standardsYes": "For {fed}, questions on standards are added to the theory.",
+    "standardsNo": "For {fed}, practice covers the theory; questions on standards are not available yet.",
+    "howTitle": "How you train",
+    "moreTitle": "Going further",
+    "other": "Other {fed} level: {level}",
+    "details": "More about this level"
   }
 }

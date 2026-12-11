@@ -52,6 +52,7 @@ export default async function LevelsPage({ params }: { params: Promise<{ lang: s
               <p className="notice">{t.start.noFormat}</p>
             )}
             <button className="btn btn-primary" type="submit">{t.start.choose}</button>
+            <p><Link className="link" href={`/${lang}/start/${federation.code}/${level.tier}`}>{t.level.details}</Link></p>
           </form>
         ))}
       </div>

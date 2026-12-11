@@ -35,9 +35,9 @@ function allTexts(a: ArticleText): string[] {
 }
 
 describe("guide : catalogue", () => {
-  it("dix articles, slugs uniques et au format d'URL", () => {
-    expect(GUIDE_SLUGS).toHaveLength(10);
-    expect(new Set(GUIDE_SLUGS).size).toBe(10);
+  it("quatorze articles, slugs uniques et au format d'URL", () => {
+    expect(GUIDE_SLUGS).toHaveLength(14);
+    expect(new Set(GUIDE_SLUGS).size).toBe(14);
     for (const slug of GUIDE_SLUGS) expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
@@ -164,5 +164,24 @@ describe("guide : valeurs des exemples", () => {
     expect(full).toBe(2);
     expect(Math.floor(gas / 62)).toBe(164);
     expect(has("exam-calculations", "2 bouteilles pleines")).toBe(true);
+  });
+
+  it("Boyle-Mariotte : les six exercices", () => {
+    expect((8 * 1) / pabs(30)).toBe(2);
+    expect((6 * pabs(20)) / 1).toBe(18);
+    expect((40 * pabs(30)) / pabs(10)).toBe(80);
+    expect((60 * pabs(20)) / 12).toBe(15);
+    expect(Math.floor(((200 - 50) * 15) / (18 * pabs(25)))).toBe(35);
+    expect(100 - 100 / pabs(15)).toBe(60);
+    expect(has("boyles-law-exercises", "35,7 min")).toBe(true);
+  });
+
+  it("consommation : mesure, autonomie, réserve pour remonter à deux", () => {
+    expect(+((((180 - 140) * 12) / 10) / pabs(15)).toFixed(1)).toBe(19.2);
+    expect(((200 - 50) * 15) / (20 * pabs(20))).toBe(37.5);
+    const reserve = 60 * pabs(30) * 1 + 60 * 2.5 * 3 + 60 * pabs(5) * 3;
+    expect(reserve).toBe(960);
+    expect(reserve / 12).toBe(80);
+    expect(has("air-consumption", "80 bar")).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ import { isPackSize, packTotalCents, unitPriceCents, unitsExpireAt, type PackSiz
 import { mockQuestions } from "../scripts/mock-questions";
 import { robotsDisallow } from "../src/lib/robots-rules";
 import { GUIDE_SLUGS } from "../src/lib/guide/catalog";
+import { SAMPLES } from "../src/lib/samples";
 import en from "../src/lib/i18n/dictionaries/en.json";
 import fr from "../src/lib/i18n/dictionaries/fr.json";
 
@@ -230,7 +231,7 @@ describe("robots.txt", () => {
     robotsDisallow().some((rule) => new RegExp("^" + rule.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*").replace(/\\\$$/, "$")).test(path));
 
   it("laisse passer toutes les pages publiques, dont chaque article du guide", () => {
-    const pages = ["", "/start", "/start/padi", "/pricing", "/center", "/login", "/guide", "/legal/terms", "/legal/centers", ...GUIDE_SLUGS.map((s) => `/guide/${s}`)];
+    const pages = ["", "/start", "/start/padi", "/start/padi/divemaster", "/start/ffessm/instructor", "/sample-questions", "/pricing", "/center", "/login", "/guide", "/legal/terms", "/legal/centers", ...GUIDE_SLUGS.map((s) => `/guide/${s}`)];
     for (const lang of ["en", "fr"]) for (const page of pages) expect(blocked(`/${lang}${page}`), `/${lang}${page}`).toBe(false);
   });
 
@@ -242,5 +243,39 @@ describe("robots.txt", () => {
     }
     expect(blocked("/admin")).toBe(true);
     expect(blocked("/api/cron/hourly")).toBe(true);
+  });
+});
+
+describe("questions d'exemple", () => {
+  it("dix questions, chaque domaine de théorie représenté", () => {
+    expect(SAMPLES).toHaveLength(10);
+    expect(new Set(SAMPLES.map((s) => s.domain))).toEqual(new Set(["physics", "physiology", "decompression", "equipment", "environment", "skills"]));
+  });
+
+  it("quatre propositions distinctes, énoncé et explication dans les deux langues", () => {
+    for (const [i, sample] of SAMPLES.entries()) {
+      expect([0, 1, 2, 3], `question ${i + 1}`).toContain(sample.answer);
+      for (const lang of ["fr", "en"] as const) {
+        const q = sample[lang];
+        expect(q.choices, `question ${i + 1} ${lang}`).toHaveLength(4);
+        expect(new Set(q.choices).size, `question ${i + 1} ${lang}`).toBe(4);
+        expect(q.stem.trim().length, `question ${i + 1} ${lang}`).toBeGreaterThan(20);
+        expect(q.explanation.trim().length, `question ${i + 1} ${lang}`).toBeGreaterThan(40);
+      }
+    }
+  });
+
+  it("la bonne réponse n'est pas toujours à la même place", () => {
+    expect(new Set(SAMPLES.map((s) => s.answer)).size).toBe(4);
+  });
+
+  it("calculs : la bonne réponse est celle du calcul", () => {
+    const good = (i: number) => SAMPLES[i].fr.choices[SAMPLES[i].answer];
+    // Réserve de 40 min à 10 m (2 bar), ramenée à 30 m (4 bar).
+    expect(good(1)).toBe(`${(40 * 2) / 4} min`);
+    // Objet de 200 kg qui déplace 100 L d'eau de mer.
+    expect(good(2)).toBe(`${200 - 100 * 1.03} kg`);
+    // Nitrox 40 à 1,4 bar.
+    expect(good(5)).toBe(`${Math.round((1.4 / 0.4 - 1) * 10)} m`);
   });
 });
