@@ -18,7 +18,7 @@
   },
   "home": {
     "title": "Pass your dive pro theory exam. No narcosis required.",
-    "subtitle": "Practice questions and timed mock exams for Divemaster and Instructor candidates, matched to your agency and your level.",
+    "subtitle": "Dive theory practice questions and timed mock exams for Divemaster and scuba instructor candidates, matched to your agency and your level.",
     "cta": "Start free",
     "secondary": "See pricing",
     "p1t": "Your agency, your level",
@@ -35,7 +35,27 @@
     "guideTag": "Free guide",
     "guideTitle": "The free guide to pro diving theory",
     "guideText": "Study method, agencies, recreational vs tec, physics, nitrox, calculations: 10 articles to prepare your exam, free to read, no account needed.",
-    "guideAll": "See all articles"
+    "guideAll": "See all articles",
+    "topicsTitle": "What you practise: the whole dive theory syllabus",
+    "topicsText": "Multiple-choice questions on every domain of the Divemaster and scuba instructor theory exams, each with its explanation.",
+    "tPhysics": "Pressure, Boyle's law, Dalton's and Henry's laws, Archimedes and buoyancy, with exam-style calculations.",
+    "tPhysiology": "Breathing and circulation under pressure, barotrauma, nitrogen narcosis, oxygen toxicity and decompression sickness.",
+    "tDecompression": "Decompression models, no-stop limits, nitrox, gas consumption and dive planning.",
+    "tEquipment": "Cylinders, regulators, buoyancy devices, gauges and dive computers: how they work and what can go wrong.",
+    "tEnvironment": "Tides, currents, waves, thermoclines and hazardous marine life.",
+    "tSkills": "Leading a dive, briefings, supervising divers and rescue.",
+    "tStandards": "Ratios, prerequisites and limits specific to your agency, where available.",
+    "faqTitle": "Frequently asked questions",
+    "q1": "Which dive theory exams can I prepare for?",
+    "a1": "The theory exams at Divemaster level (Divemaster, Dive Leader, dive guide) and at instructor level, for PADI, SSI, NAUI, CMAS, BSAC, FFESSM and other agencies. You choose your agency and your level once, then train with practice questions and timed mock exams.",
+    "q2": "Are these the real exam questions?",
+    "a2": "No. Every question is original and written for practice; none is copied from an agency's exam or manual. Okay Turtle is an independent tool, not affiliated with or endorsed by any diving agency.",
+    "q3": "Is the practice test free?",
+    "a3": "You can start free, without a bank card, with a limited number of practice questions. The full question bank and the timed mock exams are unlocked by one payment for 30 days, with no subscription.",
+    "q4": "Does it work on a phone, in metric and imperial?",
+    "a4": "Yes. Okay Turtle runs in the browser on a phone, a tablet or a computer, in English or French, with calculations in metric or imperial units.",
+    "q5": "How do I know I am ready for the exam?",
+    "a5": "Each timed mock exam gives you a score by domain, and a readiness gauge built on your mock exams shows where you stand before the real exam."
   },
   "start": {
     "fedTitle": "Which agency are you training with?",
@@ -539,7 +559,7 @@
     "updated": "Updated {date}"
   },
   "seo": {
-    "homeTitle": "Divemaster & Instructor Theory Exam Practice · Okay Turtle",
+    "homeTitle": "Dive Theory Exam Practice: Divemaster & Instructor · Okay Turtle",
     "startTitle": "Choose your diving agency and level",
     "startDesc": "Pick your diving agency and level, Divemaster or Instructor. Practice questions and timed mock exams follow your exam's question count, time limit and pass mark.",
     "fedDesc": "Preparing a pro-level theory exam with {fed}? Choose your level to train with practice questions and timed mock exams.",

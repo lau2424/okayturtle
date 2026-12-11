@@ -25,6 +25,22 @@ export default async function Home({ params }: LangParams) {
   ];
   const steps = [t.home.s1, t.home.s2, t.home.s3, t.home.s4];
   const featured = getArticles(lang).slice(0, 3);
+  const topics = [
+    { title: t.domains.physics, text: t.home.tPhysics },
+    { title: t.domains.physiology, text: t.home.tPhysiology },
+    { title: t.domains.decompression, text: t.home.tDecompression },
+    { title: t.domains.equipment, text: t.home.tEquipment },
+    { title: t.domains.environment, text: t.home.tEnvironment },
+    { title: t.domains.skills, text: t.home.tSkills },
+    { title: t.domains.standards, text: t.home.tStandards },
+  ];
+  const faq = [
+    { q: t.home.q1, a: t.home.a1 },
+    { q: t.home.q2, a: t.home.a2 },
+    { q: t.home.q3, a: t.home.a3 },
+    { q: t.home.q4, a: t.home.a4 },
+    { q: t.home.q5, a: t.home.a5 },
+  ];
 
   const home = absoluteUrl(`/${uiLocale(lang)}`);
   const structured = {
@@ -46,6 +62,8 @@ export default async function Home({ params }: LangParams) {
           { "@type": "Offer", name: t.pricing.instructor, price: (OFFERS.instructor.amountCents / 100).toFixed(2), priceCurrency: OFFERS.instructor.currency, url: absoluteUrl(`/${uiLocale(lang)}/pricing`) },
         ],
       },
+      // Mêmes questions et réponses que la partie « Questions fréquentes » affichée plus bas.
+      { "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
     ],
   };
 
@@ -94,6 +112,21 @@ export default async function Home({ params }: LangParams) {
         <p><Link className="btn btn-primary" href={`/${lang}/start`}>{t.home.cta} <IconArrow /></Link></p>
       </section>
 
+      <section className="shell pb-12 stack-lg">
+        <div className="stack max-w-3xl">
+          <h2>{t.home.topicsTitle}</h2>
+          <p className="text-lg">{t.home.topicsText}</p>
+        </div>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {topics.map((topic) => (
+            <li key={topic.title} className="card card-flat stack">
+              <h3>{topic.title}</h3>
+              <p>{topic.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <WaveDivider />
       <section className="bg-sky py-12">
         <div className="shell stack-lg">
@@ -106,6 +139,24 @@ export default async function Home({ params }: LangParams) {
             {featured.map((article) => <GuideCard key={article.slug} article={article} lang={lang} t={t} />)}
           </div>
           <p><Link className="btn btn-light" href={`/${lang}/guide`}>{t.home.guideAll} <IconArrow /></Link></p>
+        </div>
+      </section>
+
+      <section className="shell py-12 stack-lg">
+        <h2>{t.home.faqTitle}</h2>
+        <div className="stack max-w-3xl">
+          {faq.map((f) => (
+            // Bloc dépliable natif : fermé au départ, sans script, et la réponse reste dans le code de la page.
+            <details key={f.q} className="card card-flat group">
+              <summary className="flex items-center justify-between gap-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <h3>{f.q}</h3>
+                <svg viewBox="0 0 24 24" className="w-6 h-6 shrink-0 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p className="pt-4">{f.a}</p>
+            </details>
+          ))}
         </div>
       </section>
     </>

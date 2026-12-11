@@ -18,7 +18,7 @@
   },
   "home": {
     "title": "Réussis ta théorie de plongeur pro. Sans narcose.",
-    "subtitle": "Questions d'entraînement et examens blancs chronométrés pour les candidats Divemaster et moniteur, adaptés à ta fédération et à ton niveau.",
+    "subtitle": "QCM de théorie de plongée et examens blancs chronométrés pour les candidats Divemaster et moniteur, adaptés à ta fédération et à ton niveau.",
     "cta": "Commencer gratuitement",
     "secondary": "Voir les tarifs",
     "p1t": "Ta fédération, ton niveau",
@@ -35,7 +35,27 @@
     "guideTag": "Guide gratuit",
     "guideTitle": "Le guide gratuit de la théorie de plongée pro",
     "guideText": "Méthode de révision, fédérations, récréatif ou tek, physique, nitrox, calculs : 10 articles pour préparer ton examen, en accès libre, sans compte.",
-    "guideAll": "Voir tous les articles"
+    "guideAll": "Voir tous les articles",
+    "topicsTitle": "Ce que tu révises : toute la théorie de plongée",
+    "topicsText": "Des QCM sur chaque domaine de l'examen théorique Divemaster, Guide de palanquée ou moniteur de plongée, chacun avec son explication.",
+    "tPhysics": "Pression, loi de Boyle-Mariotte, lois de Dalton et de Henry, Archimède et flottabilité, avec des calculs comme à l'examen.",
+    "tPhysiology": "Respiration et circulation sous pression, barotraumatismes, narcose à l'azote, toxicité de l'oxygène et accident de décompression.",
+    "tDecompression": "Modèles de décompression, plongée sans palier, nitrox, consommation d'air et planification.",
+    "tEquipment": "Blocs, détendeurs, gilets, instruments et ordinateurs de plongée : leur fonctionnement et leurs pannes.",
+    "tEnvironment": "Marées, courants, vagues, thermoclines et animaux marins dangereux.",
+    "tSkills": "Conduite de palanquée, briefings, encadrement et sauvetage.",
+    "tStandards": "Ratios d'encadrement, prérequis et limites propres à ta fédération, quand ils sont disponibles.",
+    "faqTitle": "Questions fréquentes",
+    "q1": "Quels examens théoriques de plongée puis-je préparer ?",
+    "a1": "Les examens théoriques du niveau Divemaster (Divemaster, Guide de palanquée niveau 4, Dive Leader) et du niveau moniteur (MF1, instructeur), pour la FFESSM, PADI, SSI, la CMAS, NAUI, la FSGT et d'autres fédérations. Tu choisis ta fédération et ton niveau une fois, puis tu t'entraînes avec des QCM et des examens blancs chronométrés.",
+    "q2": "Est-ce que ce sont les vraies questions de l'examen ?",
+    "a2": "Non. Toutes les questions sont originales et écrites pour l'entraînement ; aucune n'est copiée d'un examen ou d'un manuel de fédération. Okay Turtle est un outil indépendant, ni affilié à une fédération de plongée ni approuvé par l'une d'elles.",
+    "q3": "Est-ce que c'est gratuit ?",
+    "a3": "Tu peux commencer gratuitement, sans carte bancaire, avec un nombre limité de questions. Toute la banque de questions et les examens blancs chronométrés s'ouvrent avec un paiement unique pour 30 jours, sans abonnement.",
+    "q4": "Est-ce que ça marche sur téléphone, en métrique et en impérial ?",
+    "a4": "Oui. Okay Turtle fonctionne dans le navigateur, sur téléphone, tablette ou ordinateur, en français ou en anglais, avec des calculs en unités métriques ou impériales.",
+    "q5": "Comment savoir si je suis prêt pour l'examen ?",
+    "a5": "Chaque examen blanc chronométré te donne un score par domaine, et une jauge de préparation calculée sur tes examens blancs te montre où tu en es avant le vrai examen."
   },
   "start": {
     "fedTitle": "Avec quelle fédération te formes-tu ?",
@@ -539,7 +559,7 @@
     "updated": "Mis à jour le {date}"
   },
   "seo": {
-    "homeTitle": "Examen théorique Divemaster et moniteur · Okay Turtle",
+    "homeTitle": "Théorie plongée : examen Divemaster et moniteur · Okay Turtle",
     "startTitle": "Choisis ta fédération de plongée et ton niveau",
     "startDesc": "Choisis ta fédération et ton niveau, Divemaster ou moniteur. Questions et examens blancs chronométrés suivent le format de ton examen : durée, seuil de réussite.",
     "fedDesc": "Tu prépares un examen théorique de niveau pro avec {fed} ? Choisis ton niveau pour t'entraîner avec des questions et des examens blancs chronométrés.",
