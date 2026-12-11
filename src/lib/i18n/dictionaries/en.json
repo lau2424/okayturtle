@@ -596,5 +596,17 @@
     "moreTitle": "Going further",
     "other": "Other {fed} level: {level}",
     "details": "More about this level"
+  },
+  "news": {
+    "metaTitle": "What's new and roadmap",
+    "metaDesc": "What has just been released on Okay Turtle and what is coming: more languages, standards for more agencies, new guide articles.",
+    "title": "What's new and roadmap",
+    "intro": "How Okay Turtle was built, from the latest step back to the first, and what we are working on.",
+    "upcomingTitle": "Coming next",
+    "upcomingTag": "Soon",
+    "upcomingNote": "These features are planned but have no announced date: they will be released when they are ready.",
+    "doneTitle": "Already live",
+    "step": "Step {n}",
+    "link": "What's new"
   }
 }

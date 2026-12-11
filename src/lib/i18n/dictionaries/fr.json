@@ -596,5 +596,17 @@
     "moreTitle": "Pour aller plus loin",
     "other": "Autre niveau {fed} : {level}",
     "details": "En savoir plus sur ce niveau"
+  },
+  "news": {
+    "metaTitle": "Nouveautés et feuille de route",
+    "metaDesc": "Ce qui vient de sortir sur Okay Turtle et ce qui arrive : nouvelles langues, standards de davantage de fédérations, nouveaux articles du guide.",
+    "title": "Nouveautés et feuille de route",
+    "intro": "Les étapes de la construction d'Okay Turtle, de la plus récente à la première, et ce sur quoi on travaille.",
+    "upcomingTitle": "À venir",
+    "upcomingTag": "Bientôt",
+    "upcomingNote": "Ces fonctions sont prévues mais sans date annoncée : elles sortiront quand elles seront prêtes.",
+    "doneTitle": "Déjà en ligne",
+    "step": "Étape {n}",
+    "link": "Nouveautés"
   }
 }

@@ -12,6 +12,7 @@ import { mockQuestions } from "../scripts/mock-questions";
 import { robotsDisallow } from "../src/lib/robots-rules";
 import { GUIDE_SLUGS } from "../src/lib/guide/catalog";
 import { SAMPLES } from "../src/lib/samples";
+import { STEPS, UPCOMING } from "../src/lib/news";
 import en from "../src/lib/i18n/dictionaries/en.json";
 import fr from "../src/lib/i18n/dictionaries/fr.json";
 
@@ -231,7 +232,7 @@ describe("robots.txt", () => {
     robotsDisallow().some((rule) => new RegExp("^" + rule.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*").replace(/\\\$$/, "$")).test(path));
 
   it("laisse passer toutes les pages publiques, dont chaque article du guide", () => {
-    const pages = ["", "/start", "/start/padi", "/start/padi/divemaster", "/start/ffessm/instructor", "/sample-questions", "/pricing", "/center", "/login", "/guide", "/legal/terms", "/legal/centers", ...GUIDE_SLUGS.map((s) => `/guide/${s}`)];
+    const pages = ["", "/start", "/start/padi", "/start/padi/divemaster", "/start/ffessm/instructor", "/sample-questions", "/news", "/pricing", "/center", "/login", "/guide", "/legal/terms", "/legal/centers", ...GUIDE_SLUGS.map((s) => `/guide/${s}`)];
     for (const lang of ["en", "fr"]) for (const page of pages) expect(blocked(`/${lang}${page}`), `/${lang}${page}`).toBe(false);
   });
 
@@ -277,5 +278,24 @@ describe("questions d'exemple", () => {
     expect(good(2)).toBe(`${200 - 100 * 1.03} kg`);
     // Nitrox 40 à 1,4 bar.
     expect(good(5)).toBe(`${Math.round((1.4 / 0.4 - 1) * 10)} m`);
+  });
+});
+
+describe("nouveautés", () => {
+  it("étapes : français et anglais alignés, aucun texte vide, gras bien fermé", () => {
+    expect(STEPS.length).toBeGreaterThan(0);
+    expect(new Set(STEPS.map((s) => s.fr.title)).size).toBe(STEPS.length);
+    for (const step of STEPS) {
+      expect(step.en.items.length, step.fr.title).toBe(step.fr.items.length);
+      for (const text of [step.fr.title, step.en.title, ...step.fr.items, ...step.en.items]) {
+        expect(text.trim(), step.fr.title).not.toBe("");
+        expect((text.match(/\*\*/g) ?? []).length % 2, text.slice(0, 40)).toBe(0);
+      }
+    }
+  });
+
+  it("à venir : titre et texte dans les deux langues", () => {
+    expect(UPCOMING.length).toBeGreaterThan(0);
+    for (const u of UPCOMING) for (const text of [u.fr.title, u.fr.text, u.en.title, u.en.text]) expect(text.trim()).not.toBe("");
   });
 });

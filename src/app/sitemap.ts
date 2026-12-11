@@ -8,7 +8,7 @@ import { listFederations } from "@/lib/dal/catalog";
 // Seules les langues réellement traduites sont déclarées : les autres afficheraient
 // la même page en anglais, ce qu'un moteur de recherche lit comme du contenu dupliqué.
 const PAGES: { path: string; lastModified?: string }[] = [
-  { path: "" }, { path: "/start" }, { path: "/sample-questions" }, { path: "/pricing" }, { path: "/center" },
+  { path: "" }, { path: "/start" }, { path: "/sample-questions" }, { path: "/news" }, { path: "/pricing" }, { path: "/center" },
   { path: "/guide", lastModified: GUIDE_UPDATED },
   ...GUIDE_SLUGS.map((slug) => ({ path: `/guide/${slug}`, lastModified: GUIDE_UPDATED })),
 ];
