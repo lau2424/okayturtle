@@ -40,6 +40,9 @@ export async function fulfillOrder(
   const done = await db.transaction(async (tx) => {
     const [order] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
     if (!order) return null;
+    // Commande déjà remboursée ou contestée : un événement de paiement rejoué ou en retard ne rouvre jamais l'accès
+    // (le droit retiré est supprimé, la contrainte unique ne suffirait donc plus à l'empêcher).
+    if (order.status === "refunded" || order.status === "disputed") return null;
     // Une prolongation s'ajoute à la fin du droit en cours (voir openEntitlement).
     const opened = await openEntitlement(tx, { userId: order.userId, tier: order.tier as Tier, source: "purchase", orderId: order.id });
     if (!opened) return null;
@@ -138,27 +141,49 @@ function eventDate(event: Stripe.Event): Date | null {
   return Number.isFinite(event.created) ? new Date(event.created * 1000) : null;
 }
 
+/** Paiement terminé : crédite le lot d'un centre, ou ouvre l'accès du candidat. Sans effet si c'est déjà fait. */
+async function applyCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
+  if (session.metadata?.kind === CENTER_ORDER_KIND) {
+    // Lot d'un centre de plongée : crédite le stock du centre, jamais un accès candidat.
+    await handleCenterCheckoutCompleted(session);
+  } else if (session.payment_status !== "unpaid" && session.client_reference_id) {
+    const [order] = await db
+      .select()
+      .from(schema.orders)
+      .where(and(eq(schema.orders.publicId, session.client_reference_id), eq(schema.orders.stripeSessionId, session.id)))
+      .limit(1);
+    if (order) {
+      const intent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
+      await fulfillOrder(order.id, { amountCents: session.amount_total, currency: session.currency, paymentIntentId: intent });
+    }
+  }
+}
+
+/**
+ * Stripe ne garantit pas l'ordre des événements : un remboursement ou un litige peut arriver avant
+ * « checkout.session.completed ». Le paiement n'est alors rattaché à aucune commande, et l'événement serait
+ * perdu : la commande passerait ensuite à « payée » malgré le remboursement ou le litige.
+ * Si le paiement est inconnu, on retrouve sa session chez Stripe et on applique d'abord son paiement.
+ * Une erreur de Stripe remonte : le webhook répond 500 et Stripe renvoie l'événement.
+ */
+async function catchUpCheckout(intentId: string | null): Promise<void> {
+  if (!intentId) return;
+  const [order] = await db.select({ id: schema.orders.id }).from(schema.orders).where(eq(schema.orders.stripePaymentIntentId, intentId)).limit(1);
+  if (order || (await lotByPaymentIntent(intentId)) !== null) return;
+  const client = stripe();
+  if (!client) return;
+  const sessions = await client.checkout.sessions.list({ payment_intent: intentId, limit: 1 });
+  // Aucune session : paiement étranger à ce site (autre produit du même compte Stripe), rien à faire.
+  if (sessions.data[0]) await applyCheckoutCompleted(sessions.data[0]);
+}
+
 /** Traitement d'un événement Stripe déjà authentifié par sa signature. */
 export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
   const [seen] = await db.select().from(schema.stripeEvents).where(eq(schema.stripeEvents.eventId, event.id)).limit(1);
   if (seen) return;
 
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-    const session = event.data.object as Stripe.Checkout.Session;
-    if (session.metadata?.kind === CENTER_ORDER_KIND) {
-      // Lot d'un centre de plongée : crédite le stock du centre, jamais un accès candidat.
-      await handleCenterCheckoutCompleted(session);
-    } else if (session.payment_status !== "unpaid" && session.client_reference_id) {
-      const [order] = await db
-        .select()
-        .from(schema.orders)
-        .where(and(eq(schema.orders.publicId, session.client_reference_id), eq(schema.orders.stripeSessionId, session.id)))
-        .limit(1);
-      if (order) {
-        const intent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
-        await fulfillOrder(order.id, { amountCents: session.amount_total, currency: session.currency, paymentIntentId: intent });
-      }
-    }
+    await applyCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
   } else if (event.type === "checkout.session.async_payment_failed") {
     const session = event.data.object as Stripe.Checkout.Session;
     await markCenterCheckoutFailed(session.id);
@@ -169,6 +194,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
   } else if (event.type === "charge.refunded") {
     const charge = event.data.object as Stripe.Charge;
     const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : (charge.payment_intent?.id ?? null);
+    await catchUpCheckout(intent);
     const lotId = intent ? await lotByPaymentIntent(intent) : null;
     if (lotId !== null) {
       // Lot d'un centre : remboursement partiel ou total, calculé sur le montant remboursé cumulé (règle 36).
@@ -180,6 +206,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
   } else if (event.type === "charge.dispute.created") {
     const dispute = event.data.object as Stripe.Dispute;
     const intent = typeof dispute.payment_intent === "string" ? dispute.payment_intent : (dispute.payment_intent?.id ?? null);
+    await catchUpCheckout(intent);
     const lotId = intent ? await lotByPaymentIntent(intent) : null;
     if (lotId !== null) await applyLotDispute(lotId);
     else if (intent) await revokeOrder(intent, "disputed");

@@ -23,6 +23,7 @@
     "e2e:synergy": "node --env-file=.env.local scripts/e2e-synergy.mjs",
     "e2e:security": "node --env-file=.env.local scripts/e2e-security.mjs",
     "e2e:edges": "node --env-file=.env.local scripts/e2e-edges.mjs",
+    "e2e:stripe": "node --env-file=.env.local scripts/e2e-stripe.mjs",
     "test:edges": "tsx --conditions=react-server --env-file=.env.local scripts/smoke-edges.ts",
     "check": "npm run typecheck && npm run lint && npm run test && npm run test:smoke",
     "test:smoke": "tsx --conditions=react-server --env-file=.env.local scripts/smoke.ts && tsx --conditions=react-server --env-file=.env.local scripts/smoke-centers.ts"

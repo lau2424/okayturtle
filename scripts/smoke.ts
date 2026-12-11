@@ -184,6 +184,11 @@ async function main() {
   await handleStripeEvent(charge("evt_refund_" + order.publicId, true));
   const [refunded] = await db.select().from(schema.orders).where(eq(schema.orders.id, order.id));
   check("remboursement total : accès retiré, commande marquée", (await getAccess(bob.id)).tier === null && refunded.status === "refunded");
+  // Un second événement de paiement pour la même commande (rejeu sous un autre identifiant, paiement différé confirmé)
+  // ne rouvre pas un accès remboursé : le droit retiré est supprimé, seule la commande garde la trace.
+  await handleStripeEvent(event("evt_late_" + order.publicId, order.stripeSessionId!, order.publicId));
+  const [stillRefunded] = await db.select().from(schema.orders).where(eq(schema.orders.id, order.id));
+  check("remboursement total : un paiement rejoué ne rouvre pas l'accès", (await getAccess(bob.id)).tier === null && stillRefunded.status === "refunded");
   const [order2] = await db.insert(schema.orders).values({ publicId: newPublicId(), userId: bob.id, tier: "divemaster", kind: "purchase", stripeSessionId: "cs_test_smoke_" + newPublicId() }).returning();
   await handleStripeEvent(event("evt_ok2_" + order2.publicId, order2.stripeSessionId!, order2.publicId));
   await handleStripeEvent({ id: "evt_dispute_" + order2.publicId, type: "charge.dispute.created", data: { object: { payment_intent: "pi_smoke_" + order2.publicId } } } as never);
